@@ -86,4 +86,51 @@ export const physicsRules: Rule[] = [
     standard:
       'Declare units once (GDK default: meters, seconds, kilograms; gravity in m/s²) and use them consistently. Document conversion points (e.g. joystick [-1,1] → m/s). Mixed unit systems are the classic source of "absolute nonsense maths".',
   },
+
+  // ---- MATHEMATICS (grouped with physics: the maths layer of the sim) ----
+  {
+    id: 'MATH.RNG-SEEDED',
+    pillar: 'physics',
+    title: 'No unseeded randomness in sim code',
+    severity: 'blocker',
+    kind: 'static',
+    standard:
+      'Every random draw in sim/authoritative code flows through the shared seeded generator. Math.random(), randf(), randi(), rand_range() and randomize() are forbidden in those layers — unseeded randomness breaks determinism, replays and server authority.',
+    check: {
+      scope: ['scripts/sim/**', 'scripts/game/**', 'scripts/net/**'],
+      forbid: [
+        {
+          rx: /Math\.random\(|\brandf\(\)|\brandi\(\)|\brand_range\(\)|\brandomize\(\)/,
+          reason: 'Unseeded randomness in sim code — use the shared seeded generator.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'MATH.DRAW-BOUNDS',
+    pillar: 'physics',
+    title: 'Seeded draws land inside their declared bounds',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'Every random spawn/layout draw lands within its declared bounds across many seeds: pickups inside the arena margin, road spawns on road strips, everything inside the world rect. Layout math is proven, not assumed.',
+  },
+  {
+    id: 'MATH.GEOMETRY-TRUTH',
+    pillar: 'physics',
+    title: 'Spatial math proven directly',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'The sim spatial math is proven headlessly: collider pushout resolves penetration with the body never left inside a collider, clear bodies are untouched, and world/grid conversions round-trip across their full domain. Spatial-decision thresholds (pickup radius, trigger zones) accept inside and reject outside.',
+  },
+  {
+    id: 'MATH.ANGLE-TRUTH',
+    pillar: 'physics',
+    title: 'Angles stay wrapped; deltas take the short arc',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'Games with angular sim state keep every heading wrapped in the declared range under sustained turning, and spawn angles are drawn from the wrapped range — never [0, 2π). Shortest-arc deltas across the ±π boundary are proven (wrapAngle(delta) is the short way around).',
+  },
 ];

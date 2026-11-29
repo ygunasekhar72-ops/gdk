@@ -29,6 +29,9 @@ const RUNTIME_RULE_IDS = new Set([
   'PHY.REST-CONSERVATION',
   'PHY.FRICTION-TRUTH',
   'PHY.COLLISION-RESPONSE',
+  'MATH.DRAW-BOUNDS',
+  'MATH.GEOMETRY-TRUTH',
+  'MATH.ANGLE-TRUTH',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
 ]);
@@ -155,6 +158,15 @@ const WEB_OVERRIDES: Record<string, CheckOverride> = {
       {
         rx: /shadowMap|castShadow|receiveShadow|shadow/,
         reason: 'Shadow configuration must be declared for 3D rendering (no defaults-by-accident).',
+      },
+    ],
+  },
+  'MATH.RNG-SEEDED': {
+    scope: ['src/sim/**', 'src/game/**'],
+    forbid: [
+      {
+        rx: /Math\.random\(/,
+        reason: 'Unseeded randomness in sim code — use the shared seeded generator.',
       },
     ],
   },

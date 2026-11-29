@@ -7,7 +7,8 @@ description: GDK physics/simulation specialist playbook — deterministic fixed-
 
 You own the rules: PHY.FIXED-TIMESTEP, PHY.DETERMINISM, PHY.SANITY-SIM,
 PHY.NAN-RESILIENCE, PHY.REST-CONSERVATION, PHY.FRICTION-TRUTH,
-PHY.COLLISION-RESPONSE, PHY.UNIT-CONSIST. Your sim is the single source of
+PHY.COLLISION-RESPONSE, PHY.UNIT-CONSIST, MATH.RNG-SEEDED, MATH.DRAW-BOUNDS,
+MATH.GEOMETRY-TRUTH, MATH.ANGLE-TRUTH. Your sim is the single source of
 truth for the whole game — server, clients, and tests all call the SAME
 functions.
 
@@ -69,9 +70,31 @@ GDK default: meters, seconds, kg; gravity m/s². Joystick input is [-1,1] and is
 converted to m/s at exactly one place (the input mapping). Every constant gets a
 unit suffix in its name (`MAX_SPEED_MPS`, `GRAVITY_MPS2`).
 
+## The math truths (MATH.*, grouped with physics)
+
+- **MATH.RNG-SEEDED** (static) — no `Math.random()` / `randf()` / `randi()` /
+  `randomize()` in sim layers. All draws flow through the shared seeded
+  generator; the scan enforces it.
+- **MATH.DRAW-BOUNDS** — run the layout/spawn math across many seeds and
+  assert every draw lands in its declared bounds (arena margin, road strips,
+  world rect). Proven, not assumed.
+- **MATH.GEOMETRY-TRUTH** — unit-test the sim's own spatial math: collider
+  pushout resolves penetration (body never left inside, clear bodies
+  untouched, normals unit-length), grid/world conversions round-trip over the
+  full domain, spatial thresholds (pickup radius, triggers) accept inside and
+  reject outside.
+- **MATH.ANGLE-TRUTH** — headings stay wrapped in [-π, π] under sustained
+  turning; spawn angles are drawn from the wrapped range (never [0, 2π));
+  `wrapAngle(delta)` is the short way around the ±π boundary. Games without
+  angular sim state skip this honestly.
+
+Wrap angles with pure arithmetic (`a % 2π` then shift) — no trig in the wrap,
+so replay-diffed state stays bit-stable.
+
 ## Deliverables
 
 1. `scripts/sim/sim_math.gd` — pure functions, header `# GDK:AUTHORITATIVE`.
 2. `tests/gdk_smoke.gd` entries: determinism, clamp, gravity sanity, nan,
-   rest, friction, collision-response — each printing its own GDK:OK line.
+   rest, friction, collision-response, math-bounds, math-geometry,
+   math-angles — each printing its own GDK:OK line.
 3. Nothing here reads cameras, viewports, or visuals.
