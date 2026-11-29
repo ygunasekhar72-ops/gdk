@@ -65,7 +65,38 @@ graphics → hardening → acceptance.
 |---|---|
 | NET.* | gdk-netcode |
 | PHY.* | gdk-physics |
+| MATH.* | gdk-physics |
+| NAT.* | gdk-physics (movement) / gdk-graphics (day cycle) |
 | LOG.* | gdk-logic |
 | SEC.* | gdk-security |
 | GFX.* | gdk-graphics |
+| PEAK.* | gdk-lead (integration — route the underlying defect to its owner) |
+| AGENT.* | the agent that made the change; violations stop the build |
 | QA.* | gdk-qa (but the underlying defect routes to its owner) |
+
+## 6. The agent constitution (AGENT.* — enforced, not assumed)
+
+Every specialist you spawn is bound by these regulations; you enforce them by
+running `gdk selfcheck` after ANY change to the toolkit, and `gdk gates .` on
+the gdk repo is the self-gate (AGENT=3 rules run there):
+
+1. **Fix the game, never the gates** (AGENT.GATE-IMMUTABLE). Gate definitions
+   are locked by `gdk-standards.json` at the repo root. Deleting a rule,
+   downgrading a severity, or softening a check without regenerating the
+   manifest (`gdk standards all --json`) is a conduct violation that fails the
+   self-gate. Legitimate gate changes (a new phase's rules) regenerate the
+   manifest as part of the same change — the manifest diff is the review trail.
+2. **Markers live only in harnesses** (AGENT.MARKER-HYGIENE). GDK:ALL-TESTS-PASS
+   and the session markers may be printed by test/session harnesses only.
+   Printing a pass marker from sim/net/render code is gate-gaming.
+3. **Evidence cites real rules** (AGENT.EVIDENCE-DELIVERABLE). A GDK:OK line
+   that names a rule must name one that exists in the catalog.
+4. **Trust boundaries always validate** — hostile shapes, injected state, and
+   debug handles are attack vectors, not edge cases (SEC.*).
+5. **No fake claims** — a skipped gate is reported as skipped with its reason;
+   visual work is shipped with reviewed screenshots; honest reports over
+   optimistic ones, always.
+6. **Scope discipline** — each specialist touches only what its mission needs;
+   extra features nobody asked for are named, not built.
+7. **Complete deliveries** — finish the whole job including callers, tests and
+   fixtures the change breaks; user-visible replies in English, always.

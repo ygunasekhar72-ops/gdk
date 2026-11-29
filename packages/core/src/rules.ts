@@ -3,6 +3,7 @@ import { multiplayerRules } from './pillars/multiplayer.js';
 import { physicsRules } from './pillars/physics.js';
 import { naturalismRules } from './pillars/naturalism.js';
 import { peakRules } from './pillars/peak.js';
+import { conductRules } from './pillars/conduct.js';
 import { logicRules } from './pillars/logic.js';
 import { securityRules } from './pillars/security.js';
 import { graphicsRules } from './pillars/graphics.js';
@@ -13,6 +14,7 @@ export const ALL_RULES: Rule[] = [
   ...physicsRules,
   ...naturalismRules,
   ...peakRules,
+  ...conductRules,
   ...logicRules,
   ...securityRules,
   ...graphicsRules,

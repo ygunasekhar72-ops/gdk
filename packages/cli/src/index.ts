@@ -6,11 +6,15 @@ import {
   planTeam,
   runGates,
   runRenderCheck,
+  runSelfcheck,
   godotAdapter,
   adapterForProject,
   ALL_RULES,
+  type EngineAdapter,
   type GameSpec,
   type GateReport,
+  type Rule,
+  type RuleResult,
 } from '@gdk/core';
 
 const VERSION = '0.1.0';
@@ -25,7 +29,10 @@ USAGE
   gdk gates <projectDir> [--json]        Run all GDK quality gates against a project
   gdk rendercheck <projectDir> [--json]  Headless render proof (GFX.RENDER-SMOKE): screenshots,
                                          [--url u] [--min-fps n] [--module-path dir]   FPS, draw calls, motion, errors
-  gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|logic|multiplayer|security|qa)
+  gdk selfcheck [gdkRepoDir]             Agent-conduct integrity: gate manifest, marker hygiene,
+                                         template integrity, evidence rule-refs (AGENT.* rules)
+  gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|conduct|logic|multiplayer|security|qa)
+                                         [--json]  emit the catalog as JSON (the standards manifest)
 
 EXAMPLES
   gdk new coin-arena --dir ./coin-arena
@@ -146,8 +153,24 @@ async function main(): Promise<void> {
         process.exit(2);
       }
       const wantJson = args.includes('--json');
-      const { adapter } = adapterForProject(nodePath.resolve(dir));
-      const report = await runGates(nodePath.resolve(dir), adapter);
+      const resolved = nodePath.resolve(dir);
+      // the toolkit gates itself: no game adapter needed, AGENT.* rules only
+      const adapter: EngineAdapter = fs.existsSync(nodePath.join(resolved, 'packages', 'core', 'src', 'pillars'))
+        ? {
+            id: 'toolkit',
+            label: 'GDK toolkit (self-gate)',
+            available: async () => true,
+            runRuntimeRules: async (_root: string, rules: Rule[]): Promise<RuleResult[]> =>
+              rules.map((rule) => ({
+                ruleId: rule.id,
+                status: 'skipped' as const,
+                severity: rule.severity,
+                evidence: [],
+                message: 'toolkit self-gate: no game runtime',
+              })),
+          }
+        : adapterForProject(resolved).adapter;
+      const report = await runGates(resolved, adapter);
       if (wantJson) {
         console.log(JSON.stringify(report, null, 2));
       } else {
@@ -188,14 +211,29 @@ async function main(): Promise<void> {
       process.exit(res.status === 'fail' ? 1 : 0);
     }
 
+    if (cmd === 'selfcheck') {
+      const dir = args[1] ? nodePath.resolve(args[1]) : process.cwd();
+      const report = runSelfcheck(dir);
+      for (const item of report.items) {
+        console.log(`[${item.ok ? 'PASS' : 'FAIL'}] ${item.check.padEnd(18)} ${item.detail}`);
+      }
+      console.log(`Selfcheck verdict: ${report.ok ? '✅ PASS' : '❌ FAIL'} (${report.root})`);
+      process.exit(report.ok ? 0 : 1);
+    }
+
     if (cmd === 'standards') {
+      const wantJson = args.includes('--json');
       const pillar = args[1];
       const rules = pillar && pillar !== 'all'
         ? ALL_RULES.filter((r) => r.pillar === pillar)
         : ALL_RULES;
       if (rules.length === 0) {
-        console.error(`unknown pillar: ${pillar} (use all|graphics|physics|naturalism|peak|logic|multiplayer|security|qa)`);
+        console.error(`unknown pillar: ${pillar} (use all|graphics|physics|naturalism|peak|conduct|logic|multiplayer|security|qa)`);
         process.exit(2);
+      }
+      if (wantJson) {
+        console.log(JSON.stringify(rules.map((r) => ({ id: r.id, severity: r.severity, kind: r.kind, title: r.title })), null, 2));
+        process.exit(0);
       }
       for (const r of rules) {
         console.log(`${r.id}  [${r.severity}/${r.kind}]  ${r.title}`);

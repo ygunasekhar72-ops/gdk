@@ -37,7 +37,7 @@ evidence — including a headless render proof that keeps screenshots —
 | Graphics | Hit the FPS target with the best-looking frame that fits — and prove the frame exists | `GFX.FPS-BUDGET`, `GFX.RENDER-SCALE`, `GFX.RENDERER-QUALITY`, `GFX.RENDER-SMOKE`, `GFX.ASSET-BUDGET` |
 | QA | No green report, no build | `QA.TESTS-PASS`, `QA.PLAYTEST-SCRIPT`, `QA.SPEC-COMPLETE` |
 
-Full catalog: `gdk standards all` (48 rules).
+Full catalog: `gdk standards all` (53 rules; the kit gates itself — AGENT.* rules run via `gdk selfcheck` or `gdk gates` on this repo).
 
 ## The three doors
 

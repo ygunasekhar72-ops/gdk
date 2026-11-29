@@ -1,0 +1,320 @@
+[
+  {
+    "id": "NET.SRV-AUTH",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Server-authoritative state"
+  },
+  {
+    "id": "NET.TICK-FIXED",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Fixed simulation tick, decoupled from render"
+  },
+  {
+    "id": "NET.INPUT-VALIDATE",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Every client input validated and clamped server-side"
+  },
+  {
+    "id": "NET.SNAPSHOT-INTERP",
+    "severity": "major",
+    "kind": "static",
+    "title": "Remote entities interpolated between snapshots"
+  },
+  {
+    "id": "NET.PREDICT-RECONCILE",
+    "severity": "major",
+    "kind": "static",
+    "title": "Local prediction with server reconciliation"
+  },
+  {
+    "id": "NET.SESSION-PROOF",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "A real headless session is proven end-to-end"
+  },
+  {
+    "id": "NET.POSITION-AUTH",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Client messages carry inputs, never state"
+  },
+  {
+    "id": "NET.LAGCOMP",
+    "severity": "advisory",
+    "kind": "policy",
+    "title": "Lag compensation documented for hit-based games"
+  },
+  {
+    "id": "PHY.FIXED-TIMESTEP",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Fixed timestep with explicit constants"
+  },
+  {
+    "id": "PHY.DETERMINISM",
+    "severity": "blocker",
+    "kind": "runtime",
+    "title": "Deterministic simulation proven by test"
+  },
+  {
+    "id": "PHY.SANITY-SIM",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Headless sanity simulation"
+  },
+  {
+    "id": "PHY.NAN-RESILIENCE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Poisoned input cannot NaN the world"
+  },
+  {
+    "id": "PHY.REST-CONSERVATION",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "A body at rest stays at rest"
+  },
+  {
+    "id": "PHY.FRICTION-TRUTH",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Coasting decays monotonically to rest"
+  },
+  {
+    "id": "PHY.COLLISION-RESPONSE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Collision response is bounded and lossy"
+  },
+  {
+    "id": "PHY.UNIT-CONSIST",
+    "severity": "major",
+    "kind": "policy",
+    "title": "One documented unit system"
+  },
+  {
+    "id": "MATH.RNG-SEEDED",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "No unseeded randomness in sim code"
+  },
+  {
+    "id": "MATH.DRAW-BOUNDS",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Seeded draws land inside their declared bounds"
+  },
+  {
+    "id": "MATH.GEOMETRY-TRUTH",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Spatial math proven directly"
+  },
+  {
+    "id": "MATH.ANGLE-TRUTH",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Angles stay wrapped; deltas take the short arc"
+  },
+  {
+    "id": "NAT.MOTION-CONTINUITY",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Nothing teleports — motion is continuous"
+  },
+  {
+    "id": "NAT.THREAT-RESPONSE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Ambient agents react to threats — and recover"
+  },
+  {
+    "id": "NAT.AMBIENT-LIFE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "The world is alive without the player"
+  },
+  {
+    "id": "NAT.DAY-CYCLE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Time passes — deterministic day cycle"
+  },
+  {
+    "id": "PEAK.PHASE-SWEEP",
+    "severity": "blocker",
+    "kind": "runtime",
+    "title": "Every phase of the day passes the render proof"
+  },
+  {
+    "id": "PEAK.STORM-TRUTHS",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Physics and naturalism truths hold under maximum life pressure"
+  },
+  {
+    "id": "PEAK.HOSTILE-SESSION",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "The live session survives a client attacking over the real wire"
+  },
+  {
+    "id": "PEAK.FLOOD-RESILIENCE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "The rate limiter kicks the flooder; the innocent keep playing"
+  },
+  {
+    "id": "AGENT.GATE-IMMUTABLE",
+    "severity": "blocker",
+    "kind": "policy",
+    "title": "Gate definitions are locked behind a committed manifest"
+  },
+  {
+    "id": "AGENT.MARKER-HYGIENE",
+    "severity": "blocker",
+    "kind": "policy",
+    "title": "Pass markers live only where proof is produced"
+  },
+  {
+    "id": "AGENT.EVIDENCE-DELIVERABLE",
+    "severity": "major",
+    "kind": "policy",
+    "title": "Evidence lines reference real rules"
+  },
+  {
+    "id": "LOG.FSM",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Game flow expressed as an explicit state machine"
+  },
+  {
+    "id": "LOG.SIM-RENDER-SEPARATION",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Simulation and rendering are separate layers"
+  },
+  {
+    "id": "LOG.EVENTS-DETERMINISTIC",
+    "severity": "major",
+    "kind": "static",
+    "title": "Game events ordered by tick, not by frame"
+  },
+  {
+    "id": "LOG.SAVE-SAFE",
+    "severity": "advisory",
+    "kind": "policy",
+    "title": "Sim state serializable (replay/rollback-ready)"
+  },
+  {
+    "id": "SEC.NEVER-TRUST-CLIENT",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Never trust the client — zero privileged client logic"
+  },
+  {
+    "id": "SEC.SECRETS-SCAN",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "No secrets in the game tree"
+  },
+  {
+    "id": "SEC.RATE-LIMIT",
+    "severity": "major",
+    "kind": "static",
+    "title": "Server-side rate limiting on client messages"
+  },
+  {
+    "id": "SEC.SANITIZE",
+    "severity": "major",
+    "kind": "policy",
+    "title": "User-supplied strings sanitized before broadcast"
+  },
+  {
+    "id": "SEC.TRANSPORT",
+    "severity": "major",
+    "kind": "policy",
+    "title": "Encrypted transport or explicitly dev-only"
+  },
+  {
+    "id": "SEC.INPUT-FUZZ",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "The receive path survives a hostile fuzzing storm"
+  },
+  {
+    "id": "SEC.CHEAT-BOUNDS",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Every known cheat vector is proven futile"
+  },
+  {
+    "id": "SEC.DEBUG-SURFACE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Debug handles are read-only snapshots"
+  },
+  {
+    "id": "GFX.FPS-BUDGET",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Target FPS declared and enforced"
+  },
+  {
+    "id": "GFX.RENDER-SCALE",
+    "severity": "major",
+    "kind": "static",
+    "title": "Explicit quality configuration"
+  },
+  {
+    "id": "GFX.RENDERER-QUALITY",
+    "severity": "major",
+    "kind": "static",
+    "title": "Renderer quality pipeline declared (3D)"
+  },
+  {
+    "id": "GFX.RENDER-SMOKE",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Headless render proof — the game actually looks like something"
+  },
+  {
+    "id": "GFX.ASSET-BUDGET",
+    "severity": "major",
+    "kind": "policy",
+    "title": "Asset budgets declared and respected"
+  },
+  {
+    "id": "GFX.LOD-DRAWCALL",
+    "severity": "advisory",
+    "kind": "policy",
+    "title": "Draw-call and LOD discipline"
+  },
+  {
+    "id": "QA.TESTS-PRESENT",
+    "severity": "blocker",
+    "kind": "static",
+    "title": "Test suite present in tree"
+  },
+  {
+    "id": "QA.TESTS-PASS",
+    "severity": "blocker",
+    "kind": "runtime",
+    "title": "Headless test suite green"
+  },
+  {
+    "id": "QA.SPEC-COMPLETE",
+    "severity": "blocker",
+    "kind": "policy",
+    "title": "gdk.game.json complete and consistent"
+  },
+  {
+    "id": "QA.PLAYTEST-SCRIPT",
+    "severity": "major",
+    "kind": "runtime",
+    "title": "Scripted playtest scenario"
+  }
+]

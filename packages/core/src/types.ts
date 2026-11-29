@@ -12,7 +12,8 @@ export type PillarId =
   | 'multiplayer'
   | 'security'
   | 'qa'
-  | 'peak';
+  | 'peak'
+  | 'conduct';
 
 export type Severity = 'blocker' | 'major' | 'advisory';
 

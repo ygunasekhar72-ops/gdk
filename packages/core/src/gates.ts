@@ -4,6 +4,7 @@ import type { GameSpec, GateReport, Rule, RuleResult } from './types.js';
 import { ALL_RULES } from './rules.js';
 import { runStaticCheck } from './scanners.js';
 import { loadSpec, SPEC_FILENAME } from './spec.js';
+import { runSelfcheck } from './selfcheck.js';
 
 /**
  * Gate runner: evaluates every GDK rule against a project and emits a report.
@@ -29,7 +30,7 @@ export interface EngineAdapter {
 }
 
 /** Which rules apply to a given spec (not applicable ⇒ reported as skipped N/A). */
-export function ruleAppliesToSpec(rule: Rule, spec: GameSpec | null): { applies: boolean; reason: string } {
+export function ruleAppliesToSpec(rule: Rule, spec: GameSpec | null, projectRoot = ''): { applies: boolean; reason: string } {
   const mpOn = spec?.multiplayer?.enabled === true;
   if (rule.id.startsWith('NET.')) {
     return mpOn
@@ -57,6 +58,13 @@ export function ruleAppliesToSpec(rule: Rule, spec: GameSpec | null): { applies:
       ? { applies: true, reason: '' }
       : { applies: false, reason: 'hostile-session peak N/A: spec.multiplayer.enabled is false' };
   }
+  if (rule.id.startsWith('AGENT.')) {
+    // conduct rules apply only when the gated target IS the toolkit itself
+    const isToolkit = projectRoot !== '' && fs.existsSync(nodePath.join(projectRoot, 'packages', 'core', 'src', 'pillars'));
+    return isToolkit
+      ? { applies: true, reason: '' }
+      : { applies: false, reason: 'agent-conduct rule N/A: target is a game project — run `gdk gates <gdk-repo>` or `gdk selfcheck` on the toolkit' };
+  }
   return { applies: true, reason: '' };
 }
 
@@ -65,6 +73,9 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
   if (!fs.existsSync(absRoot)) {
     throw new Error(`project directory not found: ${absRoot}`);
   }
+  // The toolkit can gate itself: when the target IS the GDK repo, only the
+  // agent-conduct rules apply (a game spec doesn't even exist here).
+  const isToolkit = fs.existsSync(nodePath.join(absRoot, 'packages', 'core', 'src', 'pillars'));
 
   // The spec (if present) decides which rules apply to this project.
   let spec: GameSpec | null = null;
@@ -82,7 +93,17 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
   const runtimeRules: Rule[] = [];
 
   for (const rule of staticAndPolicyRules) {
-    const applicability = ruleAppliesToSpec(rule, spec);
+    if (isToolkit && !rule.id.startsWith('AGENT.')) {
+      results.push({
+        ruleId: rule.id,
+        status: 'skipped',
+        severity: rule.severity,
+        evidence: [],
+        message: 'toolkit self-gate: only AGENT.* rules apply to the kit itself',
+      });
+      continue;
+    }
+    const applicability = ruleAppliesToSpec(rule, spec, absRoot);
     if (!applicability.applies) {
       results.push({
         ruleId: rule.id,
@@ -102,7 +123,17 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
   }
   for (const rule of ALL_RULES) {
     if (rule.kind !== 'runtime') continue;
-    const applicability = ruleAppliesToSpec(rule, spec);
+    if (isToolkit) {
+      results.push({
+        ruleId: rule.id,
+        status: 'skipped',
+        severity: rule.severity,
+        evidence: [],
+        message: 'toolkit self-gate: no game runtime here',
+      });
+      continue;
+    }
+    const applicability = ruleAppliesToSpec(rule, spec, absRoot);
     if (!applicability.applies) {
       results.push({
         ruleId: rule.id,
@@ -218,6 +249,28 @@ function runPolicyCheck(rule: Rule, root: string): RuleResult {
     case 'NET.LAGCOMP':
     case 'GFX.ASSET-BUDGET':
     case 'GFX.LOD-DRAWCALL':
+    case 'AGENT.GATE-IMMUTABLE':
+    case 'AGENT.MARKER-HYGIENE':
+    case 'AGENT.EVIDENCE-DELIVERABLE': {
+      const report = runSelfcheck(root);
+      const want = rule.id === 'AGENT.GATE-IMMUTABLE'
+        ? ['manifest']
+        : rule.id === 'AGENT.MARKER-HYGIENE'
+          ? ['markers', 'template-integrity']
+          : ['rule-refs'];
+      const items = report.items.filter((i) => want.includes(i.check));
+      const failed = items.filter((i) => !i.ok);
+      if (failed.length === 0) {
+        base.status = 'pass';
+        base.evidence = items.map((i) => `${i.check}: ${i.detail}`);
+        base.message = `${rule.id}: ${items.map((i) => `${i.check}=ok`).join(', ')}`;
+      } else {
+        base.status = 'fail';
+        base.evidence = failed.map((i) => `${i.check}: ${i.detail}`);
+        base.message = `${rule.id}: agent-conduct violation`;
+      }
+      return base;
+    }
     case 'LOG.SAVE-SAFE': {
       base.status = 'pass';
       base.message = `${rule.title}: advisory/policy — enforce during hardening phase, gate reports it for the record`;
