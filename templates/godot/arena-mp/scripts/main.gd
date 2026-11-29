@@ -130,8 +130,8 @@ func _end_session() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir + "/server-result.txt", FileAccess.WRITE)
 	if f:
-		f.store_line("peers_seen=%s kicks=%d" % [str(_session_had_peer), server_sim.kicks])
-	print("GDK:NET-SERVER-OK peers_seen=%s kicks=%d" % [str(_session_had_peer), server_sim.kicks])
+		f.store_line("peers_seen=%s kicks=%d msgs=%d max_strikes=%d" % [str(_session_had_peer), server_sim.kicks, server_sim.msgs_received, server_sim.max_strikes])
+	print("GDK:NET-SERVER-OK peers_seen=%s kicks=%d msgs=%d max_strikes=%d" % [str(_session_had_peer), server_sim.kicks, server_sim.msgs_received, server_sim.max_strikes])
 	get_tree().quit(0)
 
 

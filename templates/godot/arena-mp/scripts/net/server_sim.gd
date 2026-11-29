@@ -43,6 +43,9 @@ var bird := {"pos": Vector3(0, BIRD_ALTITUDE, 0), "heading": 0.0, "speed": BIRD_
 var _rng := RandomNumberGenerator.new()
 # Rate-limit kicks performed this session (PEAK.FLOOD-RESILIENCE evidence).
 var kicks := 0
+# Session observability: total received messages + worst strike count seen.
+var msgs_received := 0
+var max_strikes := 0
 
 
 func _ready() -> void:
@@ -121,10 +124,12 @@ func sim_tick(dt: float) -> void:
 		var stepped := SimMath.step(pl["pos"], pl["vel"], mv, dt)
 		pl["pos"] = stepped["pos"]
 		pl["vel"] = stepped["vel"]
-	# refill per-peer input budgets each tick (SEC.RATE-LIMIT)
+	# refill per-peer input budgets each tick (SEC.RATE-LIMIT); strikes decay
+	# one per tick so rare bursts are forgiven while sustained floods accrue
 	for pid in _rate_limit.keys():
 		var rl: Dictionary = _rate_limit[pid]
 		rl["tokens"] = INPUTS_PER_TICK_PER_PEER
+		rl["strikes"] = maxi(0, int(rl["strikes"]) - 1)
 	# coin respawns
 	for coin in coins:
 		if coin["respawn_at"] > 0 and tick >= int(coin["respawn_at"]):
@@ -279,7 +284,11 @@ func submit_input_local(pid: int, msg: Dictionary) -> void:
 		_rate_limit[pid] = rl
 		return
 	rl["tokens"] = int(rl["tokens"]) - 1
-	rl["strikes"] = maxi(0, int(rl["strikes"]) - 1)
+	# strikes drain once per sim_tick (in the refill loop), not per message —
+	# a per-message drain lets a steady flood cancel its own strikes
+	if int(rl["strikes"]) > max_strikes:
+		max_strikes = int(rl["strikes"])
+	msgs_received += 1
 	_rate_limit[pid] = rl
 	if not _pending_inputs.has(pid):
 		_pending_inputs[pid] = []
