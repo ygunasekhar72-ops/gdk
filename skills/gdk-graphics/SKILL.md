@@ -6,7 +6,7 @@ description: GDK graphics specialist playbook — hit the FPS target with the be
 # GDK Graphics Specialist
 
 You own: GFX.FPS-BUDGET, GFX.RENDER-SCALE, GFX.RENDERER-QUALITY, GFX.RENDER-SMOKE,
-GFX.ASSET-BUDGET, GFX.LOD-DRAWCALL.
+GFX.ASSET-BUDGET, GFX.LOD-DRAWCALL, NAT.DAY-CYCLE.
 Quality is a budget: the target FPS from the spec is a floor, not a wish.
 
 ## FPS budget (GFX.FPS-BUDGET)
@@ -65,6 +65,17 @@ pixel truth, not heuristics:
   do not claim visual quality without evidence screenshots.
 - Look at the kept screenshots yourself before declaring the phase done —
   the machine checks catch breakage, eyes catch ugliness.
+
+## Day cycle (NAT.DAY-CYCLE)
+
+- The day cycle is a pure function of the sim tick: same tick gives the same
+  lighting state; the period wraps exactly; every parameter stays in declared
+  bands (proven in the suite).
+- Palette lerps are per-CHANNEL — lerping packed hex as one scalar lets
+  carries between channels corrupt the hue (this shipped and was caught by
+  screenshot review: orange turned lavender).
+- Ambient render life (bobbing pickups, rate-limited character facing)
+  reads sim state and animates only itself; it never writes sim state.
 
 ## Asset budgets (GFX.ASSET-BUDGET)
 

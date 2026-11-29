@@ -8,9 +8,26 @@ description: GDK physics/simulation specialist playbook — deterministic fixed-
 You own the rules: PHY.FIXED-TIMESTEP, PHY.DETERMINISM, PHY.SANITY-SIM,
 PHY.NAN-RESILIENCE, PHY.REST-CONSERVATION, PHY.FRICTION-TRUTH,
 PHY.COLLISION-RESPONSE, PHY.UNIT-CONSIST, MATH.RNG-SEEDED, MATH.DRAW-BOUNDS,
-MATH.GEOMETRY-TRUTH, MATH.ANGLE-TRUTH. Your sim is the single source of
+MATH.GEOMETRY-TRUTH, MATH.ANGLE-TRUTH, NAT.MOTION-CONTINUITY,
+NAT.THREAT-RESPONSE, NAT.AMBIENT-LIFE. Your sim is the single source of
 truth for the whole game — server, clients, and tests all call the SAME
 functions.
+
+## Naturalism (NAT.*) — the world is alive, and proven
+
+- Ambient agents (wanderers, birds, traffic) are SIM state: seeded, bounded,
+  deterministic — not render decoration.
+- **NAT.MOTION-CONTINUITY** — per-tick displacement ≤ declared max speed,
+  heading change ≤ declared turn rate, for every agent, on every tick. No
+  teleporting, no snapping.
+- **NAT.THREAT-RESPONSE** — declared threats (fast cars, players) steer
+  ambient agents away inside the threat radius; when the threat is gone they
+  resume wandering. Prove both directions.
+- **NAT.AMBIENT-LIFE** — a long zero-input run must show real ambient paths
+  (no frozen statues), all inside world bounds.
+- Ambient behavior never touches gameplay state (a bird cannot collect
+  coins); render-side life (bob, facing) reads sim state and animates only
+  itself.
 
 ## Fixed timestep (PHY.FIXED-TIMESTEP)
 
