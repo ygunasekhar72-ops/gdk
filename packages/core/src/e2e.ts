@@ -51,11 +51,16 @@ const LIMITATIONS = [
   'Secrets/transport policies (SEC.SANITIZE, SEC.TRANSPORT) are advisory until a spec declares chat/economy/production transport.',
 ];
 
-/** npm via npm-cli.js and the running node — argument-list spawn on every
- *  platform: no shell string, no .cmd shim (injection-safe by construction). */
+/** npm spawn, platform-honest: on POSIX npm is a shebang script on PATH
+ *  (literal binary, no interpolation); on Windows npm is npm.cmd and node
+ *  ships the npm CLI entry script next to the binary — spawn THAT via node
+ *  with an argument list (no shell string, no .cmd shim — injection-safe). */
 function npmSpawn(args: string[]): { bin: string; args: string[] } {
-  const npmCli = nodePath.join(nodePath.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  return { bin: process.execPath, args: [npmCli, ...args] };
+  if (process.platform === 'win32') {
+    const npmCli = nodePath.join(nodePath.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+    return { bin: process.execPath, args: [npmCli, ...args] };
+  }
+  return { bin: 'npm', args };
 }
 
 function adapterFor(spec: GameSpec) {
