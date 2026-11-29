@@ -230,8 +230,11 @@ func receive_snapshot(_snap: Dictionary) -> void:
 	snapshot_received.emit(_snap)
 
 
-@rpc("any_peer", "unreliable_ordered")
+@rpc("any_peer", "reliable")
 func submit_input(msg: Dictionary) -> void:
+	# Reliable channel: at 60 Hz and 2 msgs/tick the bandwidth is trivial, and
+	# reliability makes rate-limit strikes deterministic under load — an
+	# unreliable channel silently drops floods (PEAK.FLOOD-RESILIENCE).
 	if not _is_authoritative():
 		return
 	var pid := multiplayer.get_remote_sender_id()
