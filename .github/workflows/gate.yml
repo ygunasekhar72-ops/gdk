@@ -49,4 +49,6 @@ jobs:
           repository: ygunasekhar72-ops/gdk-preview
           path: preview
       - name: Web demo gates (incl. day-phase sweep + debug-surface attack)
-        run: node packages/cli/dist/index.js gates preview/gdk --compact
+        run: |
+          npm install --prefix preview/gdk --no-save
+          node packages/cli/dist/index.js gates preview/gdk --compact
