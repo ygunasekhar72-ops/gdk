@@ -52,5 +52,5 @@ jobs:
         run: |
           npm install --prefix preview/gdk --no-save
           node packages/cli/dist/index.js gates preview/gdk --compact
-      - name: End-to-end pipeline (fresh game: plan → scaffold → gates → render proof)
+      - name: End-to-end pipeline (fresh game — plan, scaffold, gates, render proof)
         run: node packages/cli/dist/index.js e2e specs/e2e-city.json --dir e2e-run --skip-playtest
