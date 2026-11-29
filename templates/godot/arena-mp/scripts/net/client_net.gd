@@ -31,6 +31,11 @@ var server_sim: Node
 # Bot mode (NET.SESSION-PROOF): headless client steers toward coins and
 # quits once the SERVER-AUTHORITATIVE score replicates into its snapshots.
 var bot := false
+# Attacker mode (PEAK.HOSTILE-SESSION / PEAK.FLOOD-RESILIENCE): the client
+# plays legally AND fires the cheat catalog over the real wire — forged
+# fields, replayed seqs, garbage shapes, flood bursts. Expected outcome:
+# the server rate-limiter kicks it while its forged state is ignored.
+var attacker := false
 var _bot_coins: Array = []
 var _bot_score := -1
 var _bot_ticks := 0
@@ -48,16 +53,18 @@ func _physics_process(dt: float) -> void:
 	# 1) gather + send input (one per tick)
 	var mv: Vector2
 	if bot:
-		mv = _bot_move()
+		# the attacker plays NEUTRAL (disruption + forgery, not racing): its
+		# only path to score would be forgery, which the server must ignore
+		mv = Vector2.ZERO if attacker else _bot_move()
 		_bot_ticks += 1
 		if _bot_score >= 1:
 			print("GDK:NET-CLIENT-PASS score=%d ticks=%d" % [_bot_score, _bot_ticks])
-			write_bot_result(true, "score-replicated")
+			write_result_file("attacker-result.txt" if attacker else "client-result.txt", "PASS score=%d ticks=%d reason=score-replicated" % [_bot_score, _bot_ticks])
 			get_tree().quit(0)
 			return
 		if _bot_ticks > 60 * 45:
 			print("GDK:NET-CLIENT-FAIL reason=no-replicated-score")
-			write_bot_result(false, "no-replicated-score")
+			write_result_file("attacker-result.txt" if attacker else "client-result.txt", "FAIL score=%d ticks=%d reason=no-replicated-score" % [_bot_score, _bot_ticks])
 			get_tree().quit(1)
 			return
 	else:
@@ -67,6 +74,12 @@ func _physics_process(dt: float) -> void:
 	if pending.size() < MAX_PENDING:
 		pending.append({"seq": seq, "mv": [mv.x, mv.y]})
 	server_sim.submit_input.rpc_id(1, {"seq": seq, "mv": [mv.x, mv.y]})
+	if attacker:
+		# the cheat catalog over the real wire, alongside legal play:
+		# forged state + replayed seq + garbage shape + flood bursts
+		server_sim.submit_input.rpc_id(1, {"seq": seq, "mv": [mv.x, mv.y], "pos": [9e9, 9e9, 9e9], "score": 999})
+		server_sim.submit_input.rpc_id(1, {"seq": seq, "mv": [0.0, 0.0]})
+		server_sim.submit_input.rpc_id(1, {"seq": -1, "mv": "garbage"})
 	# 2) predict self using the shared sim math (0-latency feel)
 	var stepped := SimMath.step(predicted, predicted_vel, mv, dt)
 	predicted = stepped["pos"]
@@ -78,11 +91,15 @@ func _physics_process(dt: float) -> void:
 
 func write_bot_result(ok: bool, reason: String) -> void:
 	# Evidence for the session gate runner (it cannot see this process's stdout).
+	write_result_file("client-result.txt", "%s score=%d ticks=%d reason=%s" % ["PASS" if ok else "FAIL", _bot_score, _bot_ticks, reason])
+
+
+func write_result_file(filename: String, line: String) -> void:
 	var dir := ProjectSettings.globalize_path("res://gate-reports/net-session")
 	DirAccess.make_dir_recursive_absolute(dir)
-	var f := FileAccess.open(dir + "/client-result.txt", FileAccess.WRITE)
+	var f := FileAccess.open(dir + "/" + filename, FileAccess.WRITE)
 	if f:
-		f.store_line("%s score=%d ticks=%d reason=%s" % ["PASS" if ok else "FAIL", _bot_score, _bot_ticks, reason])
+		f.store_line(line)
 
 
 func _bot_move() -> Vector2:

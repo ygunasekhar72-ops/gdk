@@ -52,6 +52,11 @@ export function ruleAppliesToSpec(rule: Rule, spec: GameSpec | null): { applies:
       ? { applies: false, reason: 'renderer-quality rule N/A: spec declares a 2D project' }
       : { applies: true, reason: '' };
   }
+  if (rule.id === 'PEAK.HOSTILE-SESSION' || rule.id === 'PEAK.FLOOD-RESILIENCE') {
+    return mpOn
+      ? { applies: true, reason: '' }
+      : { applies: false, reason: 'hostile-session peak N/A: spec.multiplayer.enabled is false' };
+  }
   return { applies: true, reason: '' };
 }
 

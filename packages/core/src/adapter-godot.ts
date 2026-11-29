@@ -71,6 +71,33 @@ function execFileSyncSafe(bin: string, args: string[]): { ok: boolean; stdout: s
 }
 
 /**
+ * Godot multiplayer+security peak session (PEAK.HOSTILE-SESSION /
+ * PEAK.FLOOD-RESILIENCE): runs tests/gdk_peak_net_session.gd — dedicated
+ * server + innocent bot client + hostile attacker client, all separate OS
+ * processes over the real transport. GDK:PEAK-SESSION-PASS = innocent score
+ * replicated mid-attack, flooder kicked, server evidence cross-verified.
+ */
+async function runPeakSessionGate(bin: string, root: string): Promise<RuleResult> {
+  const script = nodePath.join(root, 'tests', 'gdk_peak_net_session.gd');
+  if (!fs.existsSync(script)) {
+    return skipResult({ id: 'PEAK.HOSTILE-SESSION', severity: 'major' } as Rule, 'tests/gdk_peak_net_session.gd not found in project');
+  }
+  const run = await runHeadless(bin, nodePath.resolve(root), script, 150_000);
+  if (run.ok && /GDK:PEAK-SESSION-PASS/.test(run.stdout)) {
+    const evidence = run.stdout.split('\n').filter((l) => /GDK:OK peak-session/.test(l)).slice(0, 4);
+    return { ruleId: 'PEAK.HOSTILE-SESSION', status: 'pass', severity: 'major', evidence, message: 'peak session proof ok' };
+  }
+  const failLine = run.stdout.split('\n').find((l) => l.includes('GDK:FAIL peak-session'));
+  return {
+    ruleId: 'PEAK.HOSTILE-SESSION',
+    status: 'fail',
+    severity: 'major',
+    evidence: failLine ? [failLine] : [run.stderr.slice(0, 400) || run.stdout.slice(0, 400)],
+    message: `peak session proof failed (exit ${run.code})`,
+  };
+}
+
+/**
  * Godot live-session proof (NET.SESSION-PROOF): runs tests/gdk_net_session.gd
  * headlessly — that script spawns a real dedicated server and a real bot
  * client as separate OS processes over the real transport, waits for their
@@ -193,6 +220,7 @@ export const godotAdapter: EngineAdapter & {
       .filter((l) => /GDK:(TEST|OK|FAIL)/.test(l))
       .slice(0, 30);
     const results: RuleResult[] = [];
+    let peakSessionResult: RuleResult | null = null;
     for (const r of rules) {
       if (r.id === 'GFX.RENDER-SMOKE') {
         results.push(await runRenderSmokeGodot(r, bin, root));
@@ -200,6 +228,29 @@ export const godotAdapter: EngineAdapter & {
       }
       if (r.id === 'NET.SESSION-PROOF') {
         results.push(await runNetSessionGate(r, bin, root));
+        continue;
+      }
+      if (r.id === 'PEAK.HOSTILE-SESSION' || r.id === 'PEAK.FLOOD-RESILIENCE') {
+        // both peak rules are proven by ONE hostile-session run
+        if (peakSessionResult === null) {
+          peakSessionResult = await runPeakSessionGate(bin, root);
+        }
+        const res = peakSessionResult;
+        if (res.status !== 'pass') {
+          results.push({ ruleId: r.id, status: res.status, severity: r.severity, evidence: res.evidence, message: res.message });
+          continue;
+        }
+        const ev = [...res.evidence];
+        if (r.id === 'PEAK.FLOOD-RESILIENCE') {
+          ev.push('flooder kicked by the rate limiter; innocent client unaffected');
+        }
+        results.push({
+          ruleId: r.id,
+          status: 'pass',
+          severity: r.severity,
+          evidence: ev,
+          message: `${r.id === 'PEAK.HOSTILE-SESSION' ? 'hostile client attack over the wire ignored' : 'flood resilience'} — peak session proof ok`,
+        });
         continue;
       }
       if (r.id === 'PEAK.PHASE-SWEEP') {

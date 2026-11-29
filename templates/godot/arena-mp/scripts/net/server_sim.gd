@@ -41,6 +41,8 @@ var coins: Array = []              # [{pos: Vector3, respawn_at: int}]
 # gameplay state — pure proof that the world is alive without the player.
 var bird := {"pos": Vector3(0, BIRD_ALTITUDE, 0), "heading": 0.0, "speed": BIRD_SPEED_MPS, "target": Vector3(10, BIRD_ALTITUDE, 10)}
 var _rng := RandomNumberGenerator.new()
+# Rate-limit kicks performed this session (PEAK.FLOOD-RESILIENCE evidence).
+var kicks := 0
 
 
 func _ready() -> void:
@@ -265,6 +267,7 @@ func submit_input_local(pid: int, msg: Dictionary) -> void:
 		rl["strikes"] = int(rl["strikes"]) + 1
 		if int(rl["strikes"]) > RATE_LIMIT_KICK_STRIKES:
 			push_warning("GDK: rate_limit kick peer=%d" % pid)
+			kicks += 1
 			var mp := multiplayer
 			if mp != null and mp.multiplayer_peer != null:
 				mp.multiplayer_peer.disconnect_peer(pid)

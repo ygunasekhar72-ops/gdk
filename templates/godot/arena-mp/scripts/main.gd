@@ -74,8 +74,20 @@ func _ready() -> void:
 		return
 	if args.has("--bot"):
 		client_net.bot = true
+	if args.has("--attacker"):
+		client_net.attacker = true
+		client_net.bot = true
 	# client (or host-and-play): connect, then spawn visuals from snapshots
 	client_net.bind_sim(server_sim)
+	# a kicked client sees the server peer vanish — leave honest evidence
+	multiplayer.peer_disconnected.connect(func(id: int) -> void:
+		if client_net.bot and id == 1:
+			client_net.write_result_file(
+				"attacker-result.txt" if client_net.attacker else "client-result.txt",
+				"KICKED reason=disconnected-by-server score=%d ticks=%d" % [client_net._bot_score, client_net._bot_ticks]
+			)
+			get_tree().quit(0)
+	)
 	client_net.remote_positions.connect(_on_remote_positions)
 	client_net.own_state.connect(_on_own_state)
 	client_net.coin_states.connect(_on_coin_states)
@@ -118,8 +130,8 @@ func _end_session() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir + "/server-result.txt", FileAccess.WRITE)
 	if f:
-		f.store_line("peers_seen=%s" % str(_session_had_peer))
-	print("GDK:NET-SERVER-OK peers_seen=%s" % str(_session_had_peer))
+		f.store_line("peers_seen=%s kicks=%d" % [str(_session_had_peer), server_sim.kicks])
+	print("GDK:NET-SERVER-OK peers_seen=%s kicks=%d" % [str(_session_had_peer), server_sim.kicks])
 	get_tree().quit(0)
 
 
