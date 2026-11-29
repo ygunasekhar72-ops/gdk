@@ -7,6 +7,7 @@ import {
   runGates,
   runRenderCheck,
   runSelfcheck,
+  compactGateJson,
   godotAdapter,
   adapterForProject,
   ALL_RULES,
@@ -27,6 +28,7 @@ USAGE
   gdk plan [--spec <file|'-'>]           Print the agent team plan (phases + roster) for a spec
   gdk agents [--spec <file|'-'>]         Print the specialist agent roster + missions
   gdk gates <projectDir> [--json]        Run all GDK quality gates against a project
+                                         [--compact] token-lean output for agent loops
   gdk rendercheck <projectDir> [--json]  Headless render proof (GFX.RENDER-SMOKE): screenshots,
                                          [--url u] [--min-fps n] [--module-path dir]   FPS, draw calls, motion, errors
   gdk selfcheck [gdkRepoDir]             Agent-conduct integrity: gate manifest, marker hygiene,
@@ -80,7 +82,7 @@ function renderPlanMarkdown(plan: ReturnType<typeof planTeam>): string {
   return lines.join('\n');
 }
 
-function renderReport(report: GateReport): string {
+function renderReport(report: GateReport, compact = false): string {
   const lines: string[] = [];
   const icon = (s: string) => (s === 'pass' ? 'PASS' : s === 'fail' ? 'FAIL' : 'SKIP');
   lines.push(`GDK Gate Report — ${report.project} [${report.engine}]`);
@@ -90,6 +92,16 @@ function renderReport(report: GateReport): string {
   if (Object.keys(summary).length > 0) {
     lines.push('Pillars: ' + Object.entries(summary).map(([p, c]) => `${p}=${c.pass}✓/${c.fail}✗/${c.skip}⚠`).join('  '));
     lines.push('');
+  }
+  if (compact) {
+    // token-lean loop output: only what needs attention, evidence capped
+    const attention = report.results.filter((r) => r.status !== 'pass');
+    lines.push(`${report.results.length - attention.length} rules green; ${attention.length} need attention:`);
+    for (const r of attention) {
+      lines.push(`[${icon(r.status)}] ${r.ruleId} ${r.message.slice(0, 140)}`);
+      if (r.evidence.length > 0) lines.push(`    ${String(r.evidence[0]).slice(0, 160)}`);
+    }
+    return lines.join('\n');
   }
   for (const r of report.results) {
     lines.push(`[${icon(r.status)}] ${r.ruleId.padEnd(22)} (${r.severity}) ${r.message}`);
@@ -153,6 +165,7 @@ async function main(): Promise<void> {
         process.exit(2);
       }
       const wantJson = args.includes('--json');
+      const compact = args.includes('--compact');
       const resolved = nodePath.resolve(dir);
       // the toolkit gates itself: no game adapter needed, AGENT.* rules only
       const adapter: EngineAdapter = fs.existsSync(nodePath.join(resolved, 'packages', 'core', 'src', 'pillars'))
@@ -172,11 +185,12 @@ async function main(): Promise<void> {
         : adapterForProject(resolved).adapter;
       const report = await runGates(resolved, adapter);
       if (wantJson) {
-        console.log(JSON.stringify(report, null, 2));
+        console.log(JSON.stringify(compact ? compactGateJson(report) : report, null, compact ? 0 : 2));
       } else {
-        console.log(renderReport(report));
+        console.log(renderReport(report, compact));
       }
       process.exit(report.passed ? 0 : 1);
+      return;
     }
 
     if (cmd === 'rendercheck') {

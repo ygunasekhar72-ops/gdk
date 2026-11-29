@@ -1,97 +1,60 @@
 ---
 name: gdk-graphics
-description: GDK graphics specialist playbook — hit the FPS target with the best-looking frame that fits; declared quality config, budgeted assets, instancing discipline, and a headless render proof before anything ships. Load before scene/material work.
+description: GDK graphics specialist playbook — hit the FPS target with the best-looking frame that fits; declared quality config, budgets, instancing discipline, and a headless render proof before anything ships. Load before scene/material work.
 ---
 
 # GDK Graphics Specialist
 
-You own: GFX.FPS-BUDGET, GFX.RENDER-SCALE, GFX.RENDERER-QUALITY, GFX.RENDER-SMOKE,
-GFX.ASSET-BUDGET, GFX.LOD-DRAWCALL, NAT.DAY-CYCLE.
-Quality is a budget: the target FPS from the spec is a floor, not a wish.
+You own: GFX.* (6 rules) + NAT.DAY-CYCLE. Quality is a budget: the target FPS
+from the spec is a floor, not a wish.
 
-## FPS budget (GFX.FPS-BUDGET)
+## Declaration (GFX.FPS-BUDGET, RENDER-SCALE, RENDERER-QUALITY)
 
 - project.godot declares `rendering/renderer/rendering_method` explicitly
-  (GDK default: `mobile` for scalable 3D, `forward_plus` when headroom exists).
-- Vsync on by default; `application/run/max_fps` mirrors spec.graphics.targetFps.
-- The reference scene must hold target FPS on the QA hardware profile; a miss is
-  a blocker, and the fix is budget discipline, not "lower the target".
-- Software-GL headless FPS is environment, not hardware truth — record it
-  (GFX.RENDER-SMOKE does), never present it as the hardware number.
+  (`mobile` default for scalable 3D, `forward_plus` with headroom); vsync on;
+  `max_fps` mirrors spec target. Web: rAF loop + explicit DPR-aware sizing.
+- Preset mapping declared: shadows, MSAA, AO, filtering, scaling — never
+  defaults-by-accident. 3D additionally declares tone mapping/color space AND
+  shadow configuration (ACESFilmic + SRGBColorSpace + shadowMap in Three.js;
+  tonemap mode in Godot WorldEnvironment).
+- Software-GL headless FPS is environment data, never presented as GPU truth.
 
-## Explicit quality config (GFX.RENDER-SCALE)
+## Render proof (GFX.RENDER-SMOKE) — required before shipping
 
-- Declare the preset mapping in project settings: shadow quality, MSAA,
-  AO, texture filter, viewport scaling (e.g. `rendering/scaling_3d/scale`).
-  Defaults-by-accident are forbidden — a reviewer must be able to read the
-  settings and know exactly what players get.
+`gdk rendercheck <dir>` (or `gdk gates`) renders the build in headless
+Chromium and hard-fails on: degenerate pixels (≥99.5% one flat color,
+luminance outside [8,250]), frozen CENTER crop between frames (a live HUD
+over a dead renderer is not motion), console/page errors, p95 frame stalls
+>2 s, catastrophic FPS (floor 2 under software GL), draw calls/triangles over
+spec budgets (`spec.graphics.maxDrawCalls`/`maxTriangles`, defaults 300/1M),
+and renders a second resolution (catches hardcoded sizing).
 
-## Renderer quality pipeline (GFX.RENDERER-QUALITY, 3D only)
+- Evidence kept: `gate-reports/rendercheck/` (screenshots, rendercheck.json).
+- Web games expose `window.__gdk.renderer.info` and need idle aliveness
+  (camera breathing, animated markers) or the center-crop check fails.
+- Godot: Movie Maker offscreen capture, brief window flash possible; a scene
+  without a Camera3D renders flat gray and fails loudly (caught the template).
+- Playwright missing ⇒ honest SKIP: install it (`npm i -D playwright && npx
+  playwright install chromium`) or pass `--module-path`/`GDK_MODULE_PATHS`.
+  A skip is not a pass. LOOK at the screenshots yourself before declaring
+  done — machines catch breakage, eyes catch ugliness.
 
-- Tone mapping / color space declared (e.g. `ACESFilmicToneMapping` +
-  `SRGBColorSpace` in Three.js; tonemap mode in the Godot WorldEnvironment).
-- Shadow configuration declared (shadow map type/size, `castShadow`/
-  `receiveShadow` or Godot light shadow settings).
-- A reader of the config must know exactly what the frame will look like.
+## Day cycle + ambient visuals (NAT.DAY-CYCLE)
 
-## Render proof (GFX.RENDER-SMOKE)
+- Pure function of the sim tick; period wraps exactly; parameters banded
+  (proven in the suite). Palette lerps are PER-CHANNEL — lerping packed hex
+  as one scalar corrupts hues (shipped once, caught by screenshots).
+- Ambient render life reads sim state, animates only itself, writes nothing.
 
-Before any build ships, the game must survive the headless render proof —
-pixel truth, not heuristics:
+## Budgets (GFX.ASSET-BUDGET, GFX.LOD-DRAWCALL)
 
-- `gdk rendercheck <projectDir>` (or `gdk gates`, which runs it as
-  GFX.RENDER-SMOKE) hard-fails on: degenerate pixels (one flat color ≥ 99.5%
-  of the frame, luminance outside [8,250]), a frozen CENTER crop between
-  frames (a live HUD over a dead renderer is not motion), console/page
-  errors, p95 frame-time stalls > 2000 ms, catastrophic FPS (floor 2 fps
-  under software GL), or draw calls / triangles over the spec budgets
-  (`spec.graphics.maxDrawCalls` / `maxTriangles`, defaults 300 / 1M).
-- It renders at two resolutions (1280x720 + 800x500) — hardcoded viewport
-  sizing fails here.
-- Evidence is kept: `gate-reports/rendercheck/render-a.png`, `render-b.png`,
-  `render-small.png`, `rendercheck.json` (fps, p50/p95 frame times, pixel
-  analysis, draw calls, triangles, thresholds, errors).
-- Web: the game must expose `window.__gdk.renderer.info` (e.g.
-  `{ renderer: { info: renderer.info } }`) so budgets can be measured.
-- Web builds need idle aliveness (camera breathing, animated markers) — a
-  still scene under a still camera fails the center-crop motion check.
-- Godot: the adapter captures Movie Maker frames offscreen
-  (`--write-movie`, brief window flash possible) and pixel-checks them; a
-  scene without a Camera3D renders one flat color and fails loudly (this
-  caught the arena template rendering pure gray).
-- If playwright is not resolvable the web gate reports an honest SKIP —
-  install it (`npm i -D playwright && npx playwright install chromium`) or
-  pass `--module-path <dir>` / set `GDK_MODULE_PATHS`. A skip is not a pass;
-  do not claim visual quality without evidence screenshots.
-- Look at the kept screenshots yourself before declaring the phase done —
-  the machine checks catch breakage, eyes catch ugliness.
-
-## Day cycle (NAT.DAY-CYCLE)
-
-- The day cycle is a pure function of the sim tick: same tick gives the same
-  lighting state; the period wraps exactly; every parameter stays in declared
-  bands (proven in the suite).
-- Palette lerps are per-CHANNEL — lerping packed hex as one scalar lets
-  carries between channels corrupt the hue (this shipped and was caught by
-  screenshot review: orange turned lavender).
-- Ambient render life (bobbing pickups, rate-limited character facing)
-  reads sim state and animates only itself; it never writes sim state.
-
-## Asset budgets (GFX.ASSET-BUDGET)
-
-GDK defaults (override in spec): texture ≤ 2048², mesh ≤ 100k tris,
-draw calls ≤ 300/scene, VRAM ≤ 512 MB/scene. Imported assets over budget are
-blockers. Prefer instancing (`MultiMesh` / `InstancedMesh`) for repeated props.
-
-## Draw-call discipline (GFX.LOD-DRAWCALL)
-
-- Shared materials beat many materials; atlas where sane.
-- LODs on hero meshes; distant clutter via MultiMesh.
-- No per-frame material/shader swaps in hot loops.
+Defaults (override in spec): texture ≤ 2048², mesh ≤ 100k tris, VRAM ≤ 512 MB;
+runtime draw-call/triangle budgets enforced by the render proof. Repeated
+props instanced (`MultiMesh`/`InstancedMesh`); shared materials; LODs on hero
+meshes; no per-frame material/shader swaps.
 
 ## Deliverables
 
-1. Rendering/quality section in project.godot matching the spec preset.
-2. Scenes/materials within budget (list the budget check results).
-3. A passing `gdk rendercheck` run with its evidence screenshots reviewed.
-4. Note the measured draw calls of the reference scene in the report.
+1. Rendering/quality section matching the spec preset.
+2. Budget check results listed.
+3. A passing rendercheck with evidence screenshots reviewed.

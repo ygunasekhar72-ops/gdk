@@ -207,6 +207,20 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
   };
 }
 
+/** Token-lean gate JSON for agent loops: same facts, ~5x fewer bytes. */
+export function compactGateJson(report: GateReport): unknown {
+  return {
+    passed: report.passed,
+    engine: report.engine,
+    pillars: report.pillarSummary,
+    failed: [...report.blockersFailed, ...report.majorsFailed],
+    skipped: report.skipped,
+    attention: report.results
+      .filter((r) => r.status !== 'pass')
+      .map((r) => ({ id: r.ruleId, st: r.status, sev: r.severity, msg: r.message.slice(0, 160), ev: r.evidence.length > 0 ? String(r.evidence[0]).slice(0, 160) : undefined })),
+  };
+}
+
 function runPolicyCheck(rule: Rule, root: string): RuleResult {
   const base: RuleResult = {
     ruleId: rule.id,

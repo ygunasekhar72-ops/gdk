@@ -41,6 +41,8 @@ For each phase in the plan:
 3. Run `gdk gates <projectDir>` — the phase is accepted only if none of its
    `exitGates` fail. Blockers/majors failing → route each failed rule back to the
    agent that owns it (the roster lists `ownsRules`) with the rule evidence.
+   In repair loops use `--compact` (text or JSON): same verdict and attention
+   set, ~10-30x fewer bytes; full output stays for the final acceptance report.
 4. Record the gate report; never delete or edit reports.
 
 Phase order is fixed: scaffold → simulation → netcode (multiplayer only) →

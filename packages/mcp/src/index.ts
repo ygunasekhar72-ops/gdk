@@ -7,6 +7,7 @@ import {
   planTeam,
   runGates,
   runRenderCheck,
+  compactGateJson,
   godotAdapter,
   adapterForProject,
   ALL_RULES,
@@ -31,17 +32,23 @@ server.tool(
 
 server.tool(
   'gdk_run_gates',
-  'Run all GDK quality gates (graphics, physics, logic, multiplayer, security, qa) against a game project directory. Returns per-rule results; blockers/majors failing = build rejected.',
-  { project_dir: z.string().describe('Absolute path to the game project directory') },
-  async ({ project_dir }) => {
+  'Run all GDK quality gates (graphics, physics, logic, multiplayer, security, qa) against a game project directory. Returns per-rule results; blockers/majors failing = build rejected. Use compact=true in agent repair loops to cut token cost ~5x.',
+  {
+    project_dir: z.string().describe('Absolute path to the game project directory'),
+    compact: z.boolean().optional().describe('Token-lean output: verdict, pillar summary, and only the rules needing attention'),
+  },
+  async ({ project_dir, compact }) => {
     const { adapter } = adapterForProject(project_dir);
     const report = await runGates(project_dir, adapter);
     const verdict = report.passed ? 'PASS' : 'FAIL';
+    const body = compact
+      ? JSON.stringify(compactGateJson(report))
+      : JSON.stringify(report, null, 2);
     return {
       content: [
         {
           type: 'text',
-          text: `GDK gates verdict: ${verdict}\n\n${JSON.stringify(report, null, 2)}`,
+          text: `GDK gates verdict: ${verdict}\n\n${body}`,
         },
       ],
     };
