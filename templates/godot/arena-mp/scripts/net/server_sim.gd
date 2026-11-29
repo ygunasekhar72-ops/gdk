@@ -22,7 +22,7 @@ const COIN_RESPAWN_TICKS := 600
 const PICKUP_RADIUS_M := 1.2
 const INPUTS_PER_TICK_PER_PEER := 2
 const RATE_LIMIT_KICK_STRIKES := 120
-const ARENA_HALF := 24.0
+
 const LAYOUT_SEED := 1337
 const PORT := 7777
 
@@ -57,7 +57,7 @@ func setup() -> void:
 	_pending_inputs.clear()
 	_rate_limit.clear()
 	coins.clear()
-	for p in SimMath.coin_layout(COIN_COUNT, LAYOUT_SEED, ARENA_HALF):
+	for p in SimMath.coin_layout(COIN_COUNT, LAYOUT_SEED, SimMath.ARENA_HALF):
 		coins.append({"pos": p, "respawn_at": 0})
 	# A hosted/dedicated server starts the round immediately (LOBBY -> PLAYING
 	# is the only legal exit from LOBBY); round_end -> PLAYING reuses the FSM.
@@ -233,5 +233,5 @@ func set_layout_seed(seed_v: int) -> void:
 	# Test hook: overrides the coin layout deterministically.
 	_rng.seed = seed_v
 	coins.clear()
-	for p in SimMath.coin_layout(COIN_COUNT, seed_v, ARENA_HALF):
+	for p in SimMath.coin_layout(COIN_COUNT, seed_v, SimMath.ARENA_HALF):
 		coins.append({"pos": p, "respawn_at": 0})

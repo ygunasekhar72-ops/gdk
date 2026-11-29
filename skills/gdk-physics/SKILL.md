@@ -1,13 +1,15 @@
 ---
 name: gdk-physics
-description: GDK physics/simulation specialist playbook — deterministic fixed-timestep sim, clamped inputs, shared sim math, headless proof tests. Load before writing any sim or movement code.
+description: GDK physics/simulation specialist playbook — deterministic fixed-timestep sim, clamped inputs, shared sim math, and headless proof of the physics truths (rest, friction, collision, NaN). Load before writing any sim or movement code.
 ---
 
 # GDK Physics Specialist
 
 You own the rules: PHY.FIXED-TIMESTEP, PHY.DETERMINISM, PHY.SANITY-SIM,
-PHY.UNIT-CONSIST. Your sim is the single source of truth for the whole game —
-server, clients, and tests all call the SAME functions.
+PHY.NAN-RESILIENCE, PHY.REST-CONSERVATION, PHY.FRICTION-TRUTH,
+PHY.COLLISION-RESPONSE, PHY.UNIT-CONSIST. Your sim is the single source of
+truth for the whole game — server, clients, and tests all call the SAME
+functions.
 
 ## Fixed timestep (PHY.FIXED-TIMESTEP)
 
@@ -33,6 +35,34 @@ server, clients, and tests all call the SAME functions.
 - Headless tests assert: clamped input never exceeds max speed; gravity
   accelerates; a fall lands within expected bounds.
 
+## The physics truths (proof suite, one GDK:OK line each)
+
+Every sim proves these truths headlessly, on the colliders IT declares:
+
+- **PHY.NAN-RESILIENCE** — sustained NaN / ±Inf / absurd-magnitude input leaves
+  every position and velocity finite, tick after tick.
+- **PHY.REST-CONSERVATION** — zero input over hundreds of ticks: position
+  exactly constant, velocity exactly zero. No drift, no jitter, no phantom
+  forces. (Compare with `==`; exactness is the point.)
+- **PHY.FRICTION-TRUTH** — coasting decays monotonically: speed never rises
+  without input, never reverses sign, and hits exactly rest in bounded time.
+- **PHY.COLLISION-RESPONSE** — drive into every collider class the sim has
+  (arena walls, buildings, ground): the body never rests inside a collider,
+  the response never adds energy (speed after ≤ speed before on every wall
+  hit), and the play space cannot be escaped. Assert wall hits actually
+  happened — a collision proof with zero collisions is vacuous.
+
+When you add a collider or change a response, extend the proof, don't assume.
+When a proof fails because the game legitimately changed (e.g. walls now stop
+a corner-wedged player), fix the TEST's assumption — never weaken the truth.
+
+## Play-space integrity
+
+A bounded play space is part of the sim, not the level decoration: enforce
+arena/world bounds inside the shared sim math with a lossy response (remove
+the into-wall velocity component, keep the tangential one). `coin_layout`
+takes `arena_half` from the same constant the walls use — one source of truth.
+
 ## Units (PHY.UNIT-CONSIST)
 
 GDK default: meters, seconds, kg; gravity m/s². Joystick input is [-1,1] and is
@@ -42,5 +72,6 @@ unit suffix in its name (`MAX_SPEED_MPS`, `GRAVITY_MPS2`).
 ## Deliverables
 
 1. `scripts/sim/sim_math.gd` — pure functions, header `# GDK:AUTHORITATIVE`.
-2. `tests/gdk_smoke.gd` entries: determinism, clamp, gravity sanity.
+2. `tests/gdk_smoke.gd` entries: determinism, clamp, gravity sanity, nan,
+   rest, friction, collision-response — each printing its own GDK:OK line.
 3. Nothing here reads cameras, viewports, or visuals.

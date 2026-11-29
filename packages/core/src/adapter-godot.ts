@@ -17,7 +17,16 @@ import { findCoreScript } from './rendercheck.js';
  * Binary discovery order: $GODOT_BIN → `godot` → `godot4` on PATH.
  */
 
-const RUNTIME_RULE_IDS = new Set(['PHY.DETERMINISM', 'PHY.SANITY-SIM', 'QA.TESTS-PASS', 'QA.PLAYTEST-SCRIPT']);
+const RUNTIME_RULE_IDS = new Set([
+  'PHY.DETERMINISM',
+  'PHY.SANITY-SIM',
+  'PHY.NAN-RESILIENCE',
+  'PHY.REST-CONSERVATION',
+  'PHY.FRICTION-TRUTH',
+  'PHY.COLLISION-RESPONSE',
+  'QA.TESTS-PASS',
+  'QA.PLAYTEST-SCRIPT',
+]);
 
 let cachedBinary: string | null | undefined;
 

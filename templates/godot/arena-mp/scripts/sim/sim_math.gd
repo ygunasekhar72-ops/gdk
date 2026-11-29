@@ -12,6 +12,7 @@ const ACCEL_MPS2 := 40.0
 const FRICTION_MPS2 := 30.0
 const GRAVITY_MPS2 := 9.8
 const GROUND_Y := 0.0
+const ARENA_HALF := 24.0  # play-space half-extent in meters (matches server_sim)
 
 
 static func sanitize_input(raw: Vector2) -> Vector2:
@@ -50,6 +51,24 @@ static func step(pos: Vector3, vel: Vector3, input: Vector2, dt: float) -> Dicti
 	if np.y < GROUND_Y:
 		np.y = GROUND_Y
 		vy = 0.0
+	# horizontal arena walls — a player never leaves the play space; the
+	# response is lossy (into-wall velocity removed, tangential kept)
+	if np.x > ARENA_HALF:
+		np.x = ARENA_HALF
+		if hv.x > 0.0:
+			hv.x = 0.0
+	elif np.x < -ARENA_HALF:
+		np.x = -ARENA_HALF
+		if hv.x < 0.0:
+			hv.x = 0.0
+	if np.z > ARENA_HALF:
+		np.z = ARENA_HALF
+		if hv.z > 0.0:
+			hv.z = 0.0
+	elif np.z < -ARENA_HALF:
+		np.z = -ARENA_HALF
+		if hv.z < 0.0:
+			hv.z = 0.0
 	return {"pos": np, "vel": Vector3(hv.x, vy, hv.z)}
 
 

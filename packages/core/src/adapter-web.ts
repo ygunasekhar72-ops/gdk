@@ -22,7 +22,16 @@ import type { GameSpec, Rule, RuleResult } from './types.js';
  * check or are handled by spec applicability (e.g. NET.* on single-player).
  */
 
-const RUNTIME_RULE_IDS = new Set(['PHY.DETERMINISM', 'PHY.SANITY-SIM', 'QA.TESTS-PASS', 'QA.PLAYTEST-SCRIPT']);
+const RUNTIME_RULE_IDS = new Set([
+  'PHY.DETERMINISM',
+  'PHY.SANITY-SIM',
+  'PHY.NAN-RESILIENCE',
+  'PHY.REST-CONSERVATION',
+  'PHY.FRICTION-TRUTH',
+  'PHY.COLLISION-RESPONSE',
+  'QA.TESTS-PASS',
+  'QA.PLAYTEST-SCRIPT',
+]);
 
 interface CheckOverride {
   scope?: string[];
