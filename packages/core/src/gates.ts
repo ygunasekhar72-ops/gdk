@@ -142,12 +142,18 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
   const blockersFailed: string[] = [];
   const majorsFailed: string[] = [];
   const skipped: string[] = [];
+  const pillarSummary: Record<string, { pass: number; fail: number; skip: number }> = {};
   for (const res of results) {
+    const p = pillarSummary[res.ruleId.split('.')[0]] ?? (pillarSummary[res.ruleId.split('.')[0]] = { pass: 0, fail: 0, skip: 0 });
     if (res.status === 'fail') {
+      p.fail++;
       if (res.severity === 'blocker') blockersFailed.push(res.ruleId);
       else if (res.severity === 'major') majorsFailed.push(res.ruleId);
     } else if (res.status === 'skipped') {
+      p.skip++;
       skipped.push(res.ruleId);
+    } else {
+      p.pass++;
     }
   }
   const passed = blockersFailed.length === 0 && majorsFailed.length === 0;
@@ -161,6 +167,7 @@ export async function runGates(root: string, adapter: EngineAdapter): Promise<Ga
     blockersFailed,
     majorsFailed,
     skipped,
+    pillarSummary,
   };
 }
 

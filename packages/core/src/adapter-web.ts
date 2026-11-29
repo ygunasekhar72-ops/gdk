@@ -36,6 +36,8 @@ const RUNTIME_RULE_IDS = new Set([
   'NAT.THREAT-RESPONSE',
   'NAT.AMBIENT-LIFE',
   'NAT.DAY-CYCLE',
+  'PEAK.PHASE-SWEEP',
+  'PEAK.STORM-TRUTHS',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
 ]);
@@ -255,17 +257,21 @@ async function runTestRules(root: string, rules: Rule[]): Promise<RuleResult[]> 
   });
 }
 
-async function runRenderSmokeRule(root: string, rule: Rule): Promise<RuleResult> {
-  const res = await runRenderCheck(root);
+async function runRenderSmokeRule(root: string, rule: Rule, sweepPhases?: number[]): Promise<RuleResult> {
+  const res = await runRenderCheck(root, { sweepPhases });
   if (res.status !== 'pass') {
     return { ruleId: rule.id, status: res.status, severity: rule.severity, evidence: [], message: res.message };
   }
   const rep = res.report;
   const evidence: string[] = [];
   if (rep) {
-    const chg = rep.pixels.changedRatio !== null ? `${(rep.pixels.changedRatio * 100).toFixed(1)}%` : 'n/a';
-    evidence.push(`fps=${rep.fps} p95=${rep.frameTiming.p95Ms}ms`, `frameA=${rep.frameABytes}B motion-changed=${chg}`);
-    evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'} lum=${rep.pixels.primary ? rep.pixels.primary.luminanceMean : 'n/a'}`);
+    if (rep.sweep && rep.phases) {
+      evidence.push(`phases=${rep.phases.map((p) => `t${p.boot}:lum=${p.pixels ? p.pixels.luminanceMean : '?'}:dc=${p.drawCalls ?? 'n/a'}`).join(' ')}`);
+    } else {
+      const chg = rep.pixels.changedRatio !== null ? `${(rep.pixels.changedRatio * 100).toFixed(1)}%` : 'n/a';
+      evidence.push(`fps=${rep.fps} p95=${rep.frameTiming.p95Ms}ms`, `frameA=${rep.frameABytes}B motion-changed=${chg}`);
+      evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'} lum=${rep.pixels.primary ? rep.pixels.primary.luminanceMean : 'n/a'}`);
+    }
     if (rep.consoleErrors.length > 0) evidence.push(...rep.consoleErrors.slice(0, 3));
   }
   return {
@@ -273,7 +279,7 @@ async function runRenderSmokeRule(root: string, rule: Rule): Promise<RuleResult>
     status: 'pass',
     severity: rule.severity,
     evidence,
-    message: `headless render proof ok — screenshots + rendercheck.json kept in ${res.outDir}`,
+    message: `${sweepPhases ? `day-phase sweep (${sweepPhases.length} phases) ` : ''}render proof ok — screenshots + rendercheck.json kept in ${res.outDir}`,
   };
 }
 
@@ -289,12 +295,17 @@ export const webAdapter: EngineAdapter & {
   },
 
   async runRuntimeRules(root: string, rules: Rule[]): Promise<RuleResult[]> {
-    // GFX.RENDER-SMOKE runs its own browser proof, independent of the test suite.
+    // Render proofs run their own browser passes, independent of the test suite:
+    // GFX.RENDER-SMOKE = the boot phase; PEAK.PHASE-SWEEP = every day-cycle phase.
     const smoke = rules.filter((r) => r.id === 'GFX.RENDER-SMOKE');
-    const rest = rules.filter((r) => r.id !== 'GFX.RENDER-SMOKE');
+    const sweep = rules.filter((r) => r.id === 'PEAK.PHASE-SWEEP');
+    const rest = rules.filter((r) => r.id !== 'GFX.RENDER-SMOKE' && r.id !== 'PEAK.PHASE-SWEEP');
     const results: RuleResult[] = [];
     for (const r of smoke) {
       results.push(await runRenderSmokeRule(root, r));
+    }
+    for (const r of sweep) {
+      results.push(await runRenderSmokeRule(root, r, [0, 1800, 3600, 5400]));
     }
     if (rest.length > 0) {
       results.push(...(await runTestRules(root, rest)));

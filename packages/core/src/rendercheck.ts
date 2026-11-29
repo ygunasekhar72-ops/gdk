@@ -46,6 +46,8 @@ export interface RenderCheckOptions {
   maxTriangles?: number;
   /** Hard fail when p95 frame time exceeds this many ms. Default 2000. */
   maxP95FrameMs?: number;
+  /** Day-cycle boot ticks to sweep (PEAK.PHASE-SWEEP). Default [0] = single phase. */
+  sweepPhases?: number[];
   /** Process timeout. Default 120000. */
   timeoutMs?: number;
 }
@@ -54,21 +56,33 @@ export interface RenderCheckReport {
   url: string;
   fps: number;
   frameTiming: { samples: number; p50Ms: number; p95Ms: number; maxMs: number };
+  sweep: boolean;
+  phases: RenderPhaseResult[];
   frameABytes: number;
   frameBBytes: number;
   pixels: {
     primary: FrameAnalysis | null;
-    small: FrameAnalysis | null;
     changedRatio: number | null;
-    decodeError: string | null;
+    changedCenterRatio: number | null;
   };
   drawCalls: number | null;
   triangles: number | null;
-  geometries: number | null;
-  textures: number | null;
   consoleErrors: string[];
   thresholds: Record<string, unknown>;
-  screenshots: string[];
+}
+
+export interface RenderPhaseResult {
+  boot: number;
+  fps: number | null;
+  frameABytes: number;
+  frameBBytes: number;
+  pixels: FrameAnalysis | null;
+  changedRatio: number | null;
+  changedCenterRatio: number | null;
+  drawCalls: number | null;
+  triangles: number | null;
+  consoleErrors: string[];
+  decodeError: string | null;
 }
 
 export interface FrameAnalysis {
@@ -252,9 +266,10 @@ export async function runRenderCheck(root: string, opts: RenderCheckOptions = {}
       String(budgetDrawCalls),
       String(budgetTriangles),
       String(budgetP95Ms),
+      (opts.sweepPhases && opts.sweepPhases.length > 0 ? opts.sweepPhases : [0]).join(','),
     ];
     const run = await new Promise<{ ok: boolean; code: number; stdout: string; stderr: string }>((resolve) => {
-      execFile(process.execPath, args, { timeout: opts.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024, shell: false }, (err, stdout, stderr) => {
+      execFile(process.execPath, args, { timeout: opts.timeoutMs ?? 180_000, maxBuffer: 16 * 1024 * 1024, shell: false }, (err, stdout, stderr) => {
         const code = err && typeof (err as { code?: number }).code === 'number' ? (err as { code: number }).code : err ? 1 : 0;
         resolve({ ok: code === 0, code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
       });

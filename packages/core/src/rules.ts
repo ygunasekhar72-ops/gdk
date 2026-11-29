@@ -2,6 +2,7 @@ import type { PillarId, Rule } from './types.js';
 import { multiplayerRules } from './pillars/multiplayer.js';
 import { physicsRules } from './pillars/physics.js';
 import { naturalismRules } from './pillars/naturalism.js';
+import { peakRules } from './pillars/peak.js';
 import { logicRules } from './pillars/logic.js';
 import { securityRules } from './pillars/security.js';
 import { graphicsRules } from './pillars/graphics.js';
@@ -11,6 +12,7 @@ export const ALL_RULES: Rule[] = [
   ...multiplayerRules,
   ...physicsRules,
   ...naturalismRules,
+  ...peakRules,
   ...logicRules,
   ...securityRules,
   ...graphicsRules,

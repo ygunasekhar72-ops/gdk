@@ -132,9 +132,9 @@ export function planTeam(spec: GameSpec): TeamPlan {
     },
     {
       name: '6 · acceptance',
-      goal: 'All gates green; scripted playtest completes the full loop.',
+      goal: 'All gates green — graphics, naturalism, physics and maths held together at peak; scripted playtest completes the full loop.',
       agents: ['gdk-qa'],
-      exitGates: gateIds('qa'),
+      exitGates: [...gateIds('qa'), ...gateIds('peak')],
     },
   ];
 

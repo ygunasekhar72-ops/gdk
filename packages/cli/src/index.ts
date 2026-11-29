@@ -25,7 +25,7 @@ USAGE
   gdk gates <projectDir> [--json]        Run all GDK quality gates against a project
   gdk rendercheck <projectDir> [--json]  Headless render proof (GFX.RENDER-SMOKE): screenshots,
                                          [--url u] [--min-fps n] [--module-path dir]   FPS, draw calls, motion, errors
-  gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|logic|multiplayer|security|qa)
+  gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|logic|multiplayer|security|qa)
 
 EXAMPLES
   gdk new coin-arena --dir ./coin-arena
@@ -79,6 +79,11 @@ function renderReport(report: GateReport): string {
   lines.push(`GDK Gate Report — ${report.project} [${report.engine}]`);
   lines.push(`Verdict: ${report.passed ? '✅ PASS' : '❌ FAIL'}`);
   lines.push('');
+  const summary = report.pillarSummary ?? {};
+  if (Object.keys(summary).length > 0) {
+    lines.push('Pillars: ' + Object.entries(summary).map(([p, c]) => `${p}=${c.pass}✓/${c.fail}✗/${c.skip}⚠`).join('  '));
+    lines.push('');
+  }
   for (const r of report.results) {
     lines.push(`[${icon(r.status)}] ${r.ruleId.padEnd(22)} (${r.severity}) ${r.message}`);
     for (const e of r.evidence.slice(0, 4)) lines.push(`        ${e}`);
@@ -189,7 +194,7 @@ async function main(): Promise<void> {
         ? ALL_RULES.filter((r) => r.pillar === pillar)
         : ALL_RULES;
       if (rules.length === 0) {
-        console.error(`unknown pillar: ${pillar} (use all|graphics|physics|naturalism|logic|multiplayer|security|qa)`);
+        console.error(`unknown pillar: ${pillar} (use all|graphics|physics|naturalism|peak|logic|multiplayer|security|qa)`);
         process.exit(2);
       }
       for (const r of rules) {

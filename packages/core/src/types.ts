@@ -11,7 +11,8 @@ export type PillarId =
   | 'logic'
   | 'multiplayer'
   | 'security'
-  | 'qa';
+  | 'qa'
+  | 'peak';
 
 export type Severity = 'blocker' | 'major' | 'advisory';
 
@@ -68,6 +69,8 @@ export interface GateReport {
   blockersFailed: string[];
   majorsFailed: string[];
   skipped: string[];
+  /** Per-pillar verdict counts — no pillar can quietly vanish from a report. */
+  pillarSummary: Record<string, { pass: number; fail: number; skip: number }>;
 }
 
 /** A specialist agent the orchestrator should spawn. */

@@ -29,6 +29,7 @@ const RUNTIME_RULE_IDS = new Set([
   'NAT.MOTION-CONTINUITY',
   'NAT.THREAT-RESPONSE',
   'NAT.AMBIENT-LIFE',
+  'PEAK.STORM-TRUTHS',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
 ]);
@@ -159,6 +160,10 @@ export const godotAdapter: EngineAdapter & {
     for (const r of rules) {
       if (r.id === 'GFX.RENDER-SMOKE') {
         results.push(await runRenderSmokeGodot(r, bin, root));
+        continue;
+      }
+      if (r.id === 'PEAK.PHASE-SWEEP') {
+        results.push(skipResult(r, 'day-phase sweep is web-adapter-only (this project declares no day cycle)'));
         continue;
       }
       if (!RUNTIME_RULE_IDS.has(r.id)) {
