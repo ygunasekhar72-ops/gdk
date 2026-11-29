@@ -248,21 +248,84 @@ function runPolicyCheck(rule: Rule, root: string): RuleResult {
       return base;
     }
     case 'PHY.UNIT-CONSIST': {
-      // policy evidence: a units doc or spec constant
-      const specPath = nodePath.join(root, SPEC_FILENAME);
-      if (fs.existsSync(specPath)) {
-        base.message = 'units convention inherited from GDK default (m, s, kg) — declare overrides in spec';
+      // real check: the shared sim module must actually carry unit-suffixed
+      // constants (MPS/MPS2/DT) — the units convention in code, not prose
+      const simCandidates = [
+        nodePath.join(root, 'scripts', 'sim', 'sim_math.gd'),
+        nodePath.join(root, 'src', 'sim', 'sim.ts'),
+        nodePath.join(root, 'src', 'sim', 'sim.js'),
+      ];
+      const simFile = simCandidates.find((p) => fs.existsSync(p));
+      if (!simFile) {
+        base.status = 'skipped';
+        base.message = 'no shared sim module found at the GDK layout paths — declare units in code';
+        return base;
+      }
+      const simText = fs.readFileSync(simFile, 'utf8');
+      if (/(MPS2?|_DT)\b/.test(simText)) {
+        base.status = 'pass';
+        base.evidence = [nodePath.relative(root, simFile)];
+        base.message = 'sim constants carry unit suffixes in code (m/s, m/s², dt)';
       } else {
         base.status = 'fail';
-        base.message = 'no gdk.game.json to inherit unit conventions from';
+        base.message = 'sim module declares no unit-suffixed constants (MPS/MPS2/DT) — mixed units are unverifiable';
+      }
+      return base;
+    }
+    case 'GFX.ASSET-BUDGET': {
+      // real check when render evidence exists: measured draw calls and
+      // triangles vs the spec budgets (defaults 300 / 1M)
+      const rcPath = nodePath.join(root, 'gate-reports', 'rendercheck', 'rendercheck.json');
+      if (!fs.existsSync(rcPath)) {
+        base.status = 'skipped';
+        base.message = 'no render evidence yet — run the render proof (GFX.RENDER-SMOKE) to measure budgets';
+        return base;
+      }
+      try {
+        const rc = JSON.parse(fs.readFileSync(rcPath, 'utf8')) as { drawCalls?: number | null; triangles?: number | null };
+        let spec: { graphics?: { maxDrawCalls?: number; maxTriangles?: number } } | null = null;
+        const specPath = nodePath.join(root, SPEC_FILENAME);
+        if (fs.existsSync(specPath)) {
+          try {
+            spec = loadSpec(specPath) as { graphics?: { maxDrawCalls?: number; maxTriangles?: number } };
+          } catch {
+            spec = null;
+          }
+        }
+        const maxDc = spec?.graphics?.maxDrawCalls ?? 300;
+        const maxTri = spec?.graphics?.maxTriangles ?? 1_000_000;
+        const dc = rc.drawCalls;
+        const tri = rc.triangles;
+        if (dc !== null && dc !== undefined && dc > maxDc) {
+          base.status = 'fail';
+          base.message = `draw calls ${dc} over budget ${maxDc}`;
+          return base;
+        }
+        if (tri !== null && tri !== undefined && tri > maxTri) {
+          base.status = 'fail';
+          base.message = `triangles ${tri} over budget ${maxTri}`;
+          return base;
+        }
+        base.status = 'pass';
+        base.evidence = [`drawCalls=${dc ?? 'n/a'}/${maxDc}`, `triangles=${tri ?? 'n/a'}/${maxTri}`];
+        base.message = 'measured renderer stats inside declared budgets';
+      } catch (e) {
+        base.status = 'skipped';
+        base.message = `render evidence unreadable: ${(e as Error).message}`;
       }
       return base;
     }
     case 'SEC.SANITIZE':
     case 'SEC.TRANSPORT':
     case 'NET.LAGCOMP':
-    case 'GFX.ASSET-BUDGET':
     case 'GFX.LOD-DRAWCALL':
+    case 'LOG.SAVE-SAFE': {
+      // honest: enforced by review/hardening, not machine-checked yet — a
+      // fabricated pass would be worse than a stated limitation
+      base.status = 'skipped';
+      base.message = 'not machine-checked in 1.0 — enforce by review during hardening (stated limitation, never a fabricated pass)';
+      return base;
+    }
     case 'AGENT.GATE-IMMUTABLE':
     case 'AGENT.MARKER-HYGIENE':
     case 'AGENT.EVIDENCE-DELIVERABLE': {

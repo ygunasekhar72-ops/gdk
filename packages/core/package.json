@@ -18,5 +18,10 @@
     "type": "git",
     "url": "git+https://github.com/ygunasekhar72-ops/gdk.git"
   },
-  "author": "ygunasekhar72-ops"
+  "author": "ygunasekhar72-ops",
+  "files": [
+    "dist",
+    "scripts",
+    "templates"
+  ]
 }

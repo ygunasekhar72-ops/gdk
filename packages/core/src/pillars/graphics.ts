@@ -20,6 +20,10 @@ export const graphicsRules: Rule[] = [
           rx: /rendering_method/,
           reason: 'project.godot must declare the rendering method explicitly.',
         },
+        {
+          rx: /max_fps|vsync/,
+          reason: 'Frame pacing must be declared (max_fps or vsync) — the FPS target is a setting, not a wish.',
+        },
       ],
     },
   },
@@ -53,8 +57,8 @@ export const graphicsRules: Rule[] = [
       scope: ['project.godot'],
       require: [
         {
-          rx: /rendering_method|environment\/|shadow/,
-          reason: 'Renderer/environment quality must be declared (rendering method, environment, or shadow settings).',
+          rx: /msaa_3d|environment\/|tonemap|shadow/,
+          reason: 'Renderer/environment quality must be declared (MSAA, environment, tonemap, or shadow settings).',
         },
       ],
     },

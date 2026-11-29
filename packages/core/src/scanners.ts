@@ -128,12 +128,29 @@ export function runStaticCheck(rule: Rule, root: string): RuleResult {
   const files = walkFiles(root);
   const violations: string[] = [];
   const evidence: string[] = [];
+  // vacuous-pass guard: a scope that matches NO files proves nothing —
+  // report it as a failure instead of silently green
+  if (files.length === 0) {
+    base.status = 'fail';
+    base.message = 'scope matched 0 files (vacuous pass guard) — check the scope globs against this project layout';
+    return base;
+  }
   for (const { rx, reason, exemptAuthoritative } of check.forbid ?? []) {
     for (const f of files) {
       if (!inScope(check.scope, f.rel)) continue;
       // Authoritative sim modules may perform state mutations that client
-      // code must never do — that is the capability boundary itself.
-      if (exemptAuthoritative && f.text.includes('GDK:AUTHORITATIVE')) continue;
+      // code must never do — that is the capability boundary itself. The
+      // exemption only applies to files in the authoritative LAYERS (sim/
+      // net/game) that carry the marker: a comment mentioning the marker in
+      // a client file must not self-exempt anything (SEC bypass closed).
+      const normPath = f.rel.replace(/\\/g, '/');
+      const authoritativeLayer =
+        normPath.includes('/scripts/sim/') ||
+        normPath.includes('/scripts/net/') ||
+        normPath.includes('/scripts/game/') ||
+        normPath.includes('/src/sim/') ||
+        normPath.includes('/src/game/');
+      if (exemptAuthoritative && authoritativeLayer && f.text.includes('GDK:AUTHORITATIVE')) continue;
       if (rx.test(f.text)) violations.push(`${f.rel}: ${String(rx)} → ${reason}`);
     }
   }

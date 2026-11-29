@@ -68,6 +68,10 @@ func _initialize() -> void:
 			break
 	if server_line.find("peers_seen=true") < 0:
 		print("GDK:FAIL session: server never hosted a peer")
+		# kill spawned processes on EVERY failure path — orphans hold port
+		# 7777 and poison the next session run
+		OS.kill(s_pid)
+		OS.kill(c_pid)
 		print("GDK:NET-SESSION-FAIL")
 		quit(1)
 		return

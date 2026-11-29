@@ -250,7 +250,11 @@ export const godotAdapter: EngineAdapter & {
         }
         const ev = [...res.evidence];
         if (r.id === 'PEAK.FLOOD-RESILIENCE') {
-          ev.push('flooder kicked by the rate limiter; innocent client unaffected');
+          // evidence must come from the run, not be authored here — reuse
+          // the attacker/server lines the harness actually printed
+          for (const line of res.evidence) {
+            if (line.includes('KICKED') || line.includes('kicks=1')) ev.push(line);
+          }
         }
         results.push({
           ruleId: r.id,
@@ -288,6 +292,19 @@ export const godotAdapter: EngineAdapter & {
           message: run.ok
             ? 'headless suite ran but did not print GDK:ALL-TESTS-PASS'
             : `headless run failed (exit ${run.code}): ${run.stderr.slice(0, 200)}`,
+        });
+        continue;
+      }
+      // Per-rule evidence binding (AGENT.EVIDENCE-DELIVERABLE enforcement):
+      // a green suite marker alone proves nothing — each runtime rule must
+      // have its own GDK:OK evidence line citing it in the suite output.
+      if (r.id !== 'QA.TESTS-PASS' && !run.stdout.includes(`(${r.id})`)) {
+        results.push({
+          ruleId: r.id,
+          status: 'fail',
+          severity: r.severity,
+          evidence: evidence.slice(0, 4),
+          message: 'no runtime evidence line for this rule in the suite output — the proof was dropped from the suite',
         });
         continue;
       }

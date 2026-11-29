@@ -4,6 +4,7 @@
 config_version=5
 
 [application]
+run/max_fps=60
 
 config/name="GDK Coin Arena"
 run/main_scene="res://scenes/main.tscn"

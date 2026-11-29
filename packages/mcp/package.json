@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@gdk/core": "*",
-    "@modelcontextprotocol/sdk": "^1.0.0"
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
@@ -23,5 +24,8 @@
     "type": "git",
     "url": "git+https://github.com/ygunasekhar72-ops/gdk.git"
   },
-  "author": "ygunasekhar72-ops"
+  "author": "ygunasekhar72-ops",
+  "files": [
+    "dist"
+  ]
 }

@@ -55,7 +55,7 @@ export const logicRules: Rule[] = [
     standard:
       'Gameplay events (spawn, pickup, score, transitions) are stamped with the sim tick they occurred on and processed in tick order. Frame-timed timers (SceneTreeTimer for gameplay) are forbidden for anything affecting sim state — use tick timers so replays/rollback stay exact.',
     check: {
-      scope: ['**/*.gd'],
+      scope: ['scripts/**'],
       require: [
         { rx: /tick/, reason: 'Tick-stamped event handling required (no frame-timer gameplay logic).' },
       ],

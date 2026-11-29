@@ -20,6 +20,7 @@ You are the last line: no green report, no build.
    skipped — never upgraded to pass.
 4. **Scripted playtest** — the bot scenario completes a full loop (join → move →
    collect → round end) headlessly. Human playtesting supplements; never replaces.
+4c. **Full pipeline** — `gdk e2e <spec>` runs plan → scaffold → install → build → all 53 gates → render proof → playtest in one command and writes the honest report (limitations included). Run it before the final verdict on a fresh spec when validating the pipeline itself.
 4b. **Agent playtest** (`gdk playtest <dir>`) — an agent PLAYS the built web game
    with keyboard-only input and reports per-pillar gap findings (logic: is the
    mission loop completable by play? physics: bounds/crashes under real play?

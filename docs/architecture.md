@@ -20,26 +20,39 @@
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │ consumers                                                        │
-│   packages/cli    gdk new · plan · agents · gates · standards    │
-│   packages/mcp    gdk_plan_game · gdk_run_gates ·                │
-│                   gdk_get_standards · gdk_scaffold_project       │
+│   packages/cli    gdk new · plan · launch · repair · gates       │
+│                   rendercheck · playtest · e2e · selfcheck       │
+│                   doctor · standards                             │
+│   packages/mcp    gdk_plan_game · gdk_run_gates · gdk_launch_phase│
+│                   gdk_repair · gdk_get_standards · gdk_rendercheck│
+│                   gdk_playtest · gdk_e2e · gdk_selfcheck         │
+│                   gdk_doctor · gdk_scaffold_project              │
 │   skills/ agents/ specialist playbooks loaded by spawned agents  │
 ├──────────────────────────────────────────────────────────────────┤
 │ packages/core                                                    │
-│   rules.ts        27 rules across 6 pillars                      │
+│   pillars/        53 rules across 10 pillars                     │
 │   spec.ts         gdk.game.json load + validation                │
 │   planner.ts      spec → phases + agent roster + gate ownership  │
 │   gates.ts        gate runner: static / policy / runtime routing │
 │   scanners.ts     declarative file scanner (scope/forbid/require)│
-│   adapter-godot   binary discovery, headless test run, scaffold  │
+│   rendercheck.ts  pixel-truth render proof (sweep + probe)       │
+│   playtest.ts     agent playtesting (keyboard-only bot)          │
+│   e2e.ts          whole-pipeline driver + honest report          │
+│   selfcheck.ts    agent-conduct integrity (the kit gates itself) │
+│   launch.ts       spawn/repair mission builders                  │
+│   envcheck.ts     gdk doctor                                     │
+│   adapter-godot   binary discovery, headless run, movie proof,   │
+│                   live session gates, scaffold                   │
+│   adapter-web     node test suite + browser-backed gates         │
 ├──────────────────────────────────────────────────────────────────┤
-│ templates/godot/arena-mp                                         │
-│   sim_math.gd     GDK:AUTHORITATIVE shared deterministic math    │
-│   server_sim.gd   GDK:AUTHORITATIVE authoritative world sim      │
-│   client_net.gd   input stream, prediction+reconciliation, interp│
-│   game_state.gd   pure FSM (LOBBY → PLAYING → ROUND_END)         │
-│   main.gd         role wiring; visuals read, never decide        │
-│   tests/gdk_smoke determinism · clamp · gravity · FSM · playtest │
+│ templates/godot/arena-mp + templates/web/topdown-openworld       │
+│   godot:  sim_math.gd  GDK:AUTHORITATIVE deterministic math      │
+│           server_sim.gd authoritative world sim + bird           │
+│           client_net.gd prediction+reconciliation, bot/attacker  │
+│           game_state.gd pure FSM (LOBBY → PLAYING → ROUND_END)   │
+│           tests: 18-proof smoke + 2 live session gates           │
+│   web:    deterministic sim + FSM + render layer + day cycle     │
+│           18-test proof suite                                    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 

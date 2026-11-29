@@ -251,6 +251,17 @@ async function runTestRules(root: string, rules: Rule[]): Promise<RuleResult[]> 
           : `node test suite failed (exit ${run.code})`,
       };
     }
+    // Per-rule evidence binding: the suite marker alone proves nothing —
+    // each runtime rule needs its own GDK:OK evidence line in the output.
+    if (r.id !== 'QA.TESTS-PASS' && !run.stdout.includes(`(${r.id})`)) {
+      return {
+        ruleId: r.id,
+        status: 'fail' as const,
+        severity: r.severity,
+        evidence: evidence.slice(0, 4),
+        message: 'no runtime evidence line for this rule in the suite output — the proof was dropped from the suite',
+      };
+    }
     return {
       ruleId: r.id,
       status: 'pass' as const,

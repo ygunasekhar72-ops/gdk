@@ -41,6 +41,9 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
       - name: Scaffold a fresh project (proves `gdk new` on Linux)
         run: node packages/cli/dist/index.js new coin-arena --dir demo/coin-arena
+      - name: Template/demo drift guard (gdk new must produce what was verified)
+        run: |
+          diff -r templates/godot/arena-mp demo/coin-arena --exclude=gdk.game.json --exclude=gate-reports --exclude=.godot > /dev/null && echo "template and demo identical" || (echo "DRIFT: template and demo diverged" && exit 1)
       - name: Fresh-project gates (incl. live session proofs + movie render proof)
         run: xvfb-run -a node packages/cli/dist/index.js gates demo/coin-arena --compact
       - name: Check out the published web demo

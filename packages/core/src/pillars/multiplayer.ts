@@ -39,7 +39,7 @@ export const multiplayerRules: Rule[] = [
     standard:
       'The simulation advances on a fixed tick (physics_ticks_per_second, default 60). Never integrate gameplay state in _process()/per-frame callbacks; use _physics_process() or an explicit tick accumulator. Render may run at any rate; sim rate is constant.',
     check: {
-      scope: ['project.godot', '**/*.gd'],
+      scope: ['project.godot'],
       require: [
         {
           rx: /physics_ticks_per_second/,
@@ -57,7 +57,7 @@ export const multiplayerRules: Rule[] = [
     standard:
       'Before the server applies any client input it must: clamp magnitudes to declared maxima, reject impossible values (NaN, non-finite), and rate-limit message frequency. If the server can be asked to do it, the server checks it first.',
     check: {
-      scope: ['**/*.gd'],
+      scope: ['scripts/net/**', 'scripts/sim/**'],
       require: [
         { rx: /clamp/, reason: 'Authoritative sim must clamp client inputs.' },
         { rx: /is_nan|is_finite/, reason: 'Authoritative sim must reject NaN/non-finite input values.' },
@@ -73,7 +73,7 @@ export const multiplayerRules: Rule[] = [
     standard:
       'Remote players are rendered by interpolating between the two most recent buffered server snapshots (~100 ms behind). Never teleport a remote entity to each packet that arrives — visible rubber-banding and jitter.',
     check: {
-      scope: ['**/*.gd'],
+      scope: ['scripts/net/**'],
       require: [
         { rx: /lerp|interpolate|slerp/, reason: 'Snapshot interpolation required for remote entities.' },
       ],
@@ -88,9 +88,9 @@ export const multiplayerRules: Rule[] = [
     standard:
       'The locally-controlled player predicts its own movement with the same shared sim math the server uses, then reconciles against acknowledged server state: keep pending inputs since the acked tick, re-simulate from server state, correct smoothly (snap only beyond an error threshold). Input latency must feel ~0 ms; correctness belongs to the server.',
     check: {
-      scope: ['**/*.gd'],
+      scope: ['scripts/net/**'],
       require: [
-        { rx: /ack|reconcil/i, reason: 'Reconciliation against acknowledged server ticks required.' },
+        { rx: /reconcil|_reconcile|ack/, reason: 'Reconciliation against acknowledged server ticks required.' },
       ],
     },
   },

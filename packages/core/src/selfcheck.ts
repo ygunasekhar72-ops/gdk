@@ -28,6 +28,9 @@ interface ManifestEntry {
   severity: string;
   kind: string;
   title: string;
+  scope?: string[];
+  forbid?: { rx: string; reason: string }[];
+  require?: { rx: string; reason: string }[];
 }
 
 const MANIFEST_NAME = 'gdk-standards.json';
@@ -56,6 +59,11 @@ function checkManifest(): SelfcheckItem {
   }
   const problems: string[] = [];
   const byId = new Map(manifest.map((m) => [m.id, m]));
+  // manifest signature for a rule: severity/kind + scope + pattern sources —
+  // a softened forbid or narrowed scope is a gate change and must be a
+  // manifest diff (AGENT.GATE-IMMUTABLE covers patterns, not just counts)
+  const signature = (entry: { scope?: string[]; forbid?: { rx: string }[]; require?: { rx: string }[] }): string =>
+    JSON.stringify([entry.scope ?? [], (entry.forbid ?? []).map((f) => f.rx), (entry.require ?? []).map((q) => q.rx)]);
   for (const rule of ALL_RULES) {
     const m = byId.get(rule.id);
     if (!m) {
@@ -67,6 +75,17 @@ function checkManifest(): SelfcheckItem {
     }
     if (m.kind !== rule.kind) {
       problems.push(`${rule.id} kind drifted: manifest=${m.kind} catalog=${rule.kind}`);
+    }
+    if (rule.check) {
+      const catalogSig = signature({
+        scope: rule.check.scope,
+        forbid: (rule.check.forbid ?? []).map((f) => ({ rx: f.rx.source })),
+        require: (rule.check.require ?? []).map((q) => ({ rx: q.rx.source })),
+      });
+      const manifestSig = signature(m);
+      if (catalogSig !== manifestSig) {
+        problems.push(`${rule.id} check drifted from the manifest (scope/patterns changed) — gate changes must be explicit manifest diffs`);
+      }
     }
   }
   const catalogIds = new Set(ALL_RULES.map((r) => r.id));

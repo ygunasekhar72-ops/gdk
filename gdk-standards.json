@@ -3,31 +3,91 @@
     "id": "NET.SRV-AUTH",
     "severity": "blocker",
     "kind": "static",
-    "title": "Server-authoritative state"
+    "title": "Server-authoritative state",
+    "scope": [
+      "**/*.gd"
+    ],
+    "forbid": [
+      {
+        "rx": "set_multiplayer_authority\\s*\\(\\s*multiplayer\\.get_remote_sender_id\\(\\)",
+        "reason": "Authority handed to whoever asks — trivially exploitable. Authority is set at spawn time by the server."
+      }
+    ],
+    "require": [
+      {
+        "rx": "GDK:AUTHORITATIVE",
+        "reason": "No authoritative simulation file found — exactly one GDK:AUTHORITATIVE-marked server sim module is required."
+      }
+    ]
   },
   {
     "id": "NET.TICK-FIXED",
     "severity": "blocker",
     "kind": "static",
-    "title": "Fixed simulation tick, decoupled from render"
+    "title": "Fixed simulation tick, decoupled from render",
+    "scope": [
+      "project.godot"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "physics_ticks_per_second",
+        "reason": "project.godot must declare the fixed physics tick rate explicitly."
+      }
+    ]
   },
   {
     "id": "NET.INPUT-VALIDATE",
     "severity": "blocker",
     "kind": "static",
-    "title": "Every client input validated and clamped server-side"
+    "title": "Every client input validated and clamped server-side",
+    "scope": [
+      "scripts/net/**",
+      "scripts/sim/**"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "clamp",
+        "reason": "Authoritative sim must clamp client inputs."
+      },
+      {
+        "rx": "is_nan|is_finite",
+        "reason": "Authoritative sim must reject NaN/non-finite input values."
+      }
+    ]
   },
   {
     "id": "NET.SNAPSHOT-INTERP",
     "severity": "major",
     "kind": "static",
-    "title": "Remote entities interpolated between snapshots"
+    "title": "Remote entities interpolated between snapshots",
+    "scope": [
+      "scripts/net/**"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "lerp|interpolate|slerp",
+        "reason": "Snapshot interpolation required for remote entities."
+      }
+    ]
   },
   {
     "id": "NET.PREDICT-RECONCILE",
     "severity": "major",
     "kind": "static",
-    "title": "Local prediction with server reconciliation"
+    "title": "Local prediction with server reconciliation",
+    "scope": [
+      "scripts/net/**"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "reconcil|_reconcile|ack",
+        "reason": "Reconciliation against acknowledged server ticks required."
+      }
+    ]
   },
   {
     "id": "NET.SESSION-PROOF",
@@ -51,7 +111,17 @@
     "id": "PHY.FIXED-TIMESTEP",
     "severity": "blocker",
     "kind": "static",
-    "title": "Fixed timestep with explicit constants"
+    "title": "Fixed timestep with explicit constants",
+    "scope": [
+      "project.godot"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "physics_ticks_per_second",
+        "reason": "Fixed tick rate must be declared explicitly."
+      }
+    ]
   },
   {
     "id": "PHY.DETERMINISM",
@@ -99,7 +169,19 @@
     "id": "MATH.RNG-SEEDED",
     "severity": "blocker",
     "kind": "static",
-    "title": "No unseeded randomness in sim code"
+    "title": "No unseeded randomness in sim code",
+    "scope": [
+      "scripts/sim/**",
+      "scripts/game/**",
+      "scripts/net/**"
+    ],
+    "forbid": [
+      {
+        "rx": "Math\\.random\\(|\\brandf\\(\\)|\\brandi\\(\\)|\\brand_range\\(\\)|\\brandomize\\(\\)",
+        "reason": "Unseeded randomness in sim code — use the shared seeded generator."
+      }
+    ],
+    "require": []
   },
   {
     "id": "MATH.DRAW-BOUNDS",
@@ -189,19 +271,59 @@
     "id": "LOG.FSM",
     "severity": "blocker",
     "kind": "static",
-    "title": "Game flow expressed as an explicit state machine"
+    "title": "Game flow expressed as an explicit state machine",
+    "scope": [
+      "**/*.gd"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "enum\\s+GameState|const\\s+STATE_\\w+\\s*=",
+        "reason": "A GameState enum (or equivalent named states) is required."
+      },
+      {
+        "rx": "match\\s+state|func\\s+_?transition",
+        "reason": "A single transition function (match on state) is required."
+      }
+    ]
   },
   {
     "id": "LOG.SIM-RENDER-SEPARATION",
     "severity": "blocker",
     "kind": "static",
-    "title": "Simulation and rendering are separate layers"
+    "title": "Simulation and rendering are separate layers",
+    "scope": [
+      "scripts/sim/**",
+      "scripts/game/**",
+      "scripts/net/**"
+    ],
+    "forbid": [
+      {
+        "rx": "get_viewport\\(\\)\\.get_camera",
+        "reason": "Sim must never depend on the camera/render tree."
+      },
+      {
+        "rx": "get_node_or_null\\([^)]*Camera",
+        "reason": "Sim must not look up camera nodes."
+      }
+    ],
+    "require": []
   },
   {
     "id": "LOG.EVENTS-DETERMINISTIC",
     "severity": "major",
     "kind": "static",
-    "title": "Game events ordered by tick, not by frame"
+    "title": "Game events ordered by tick, not by frame",
+    "scope": [
+      "scripts/**"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "tick",
+        "reason": "Tick-stamped event handling required (no frame-timer gameplay logic)."
+      }
+    ]
   },
   {
     "id": "LOG.SAVE-SAFE",
@@ -213,19 +335,70 @@
     "id": "SEC.NEVER-TRUST-CLIENT",
     "severity": "blocker",
     "kind": "static",
-    "title": "Never trust the client — zero privileged client logic"
+    "title": "Never trust the client — zero privileged client logic",
+    "scope": [
+      "**/*.gd"
+    ],
+    "forbid": [
+      {
+        "rx": "score\\s*\\+=|score\\s*=\\s*score\\s*\\+",
+        "reason": "Score mutation outside the GDK:AUTHORITATIVE sim. Score changes flow through server-side pickup validation only."
+      },
+      {
+        "rx": "rpc_id?\\s*\\([^)]*(_?add_score|_?set_score)",
+        "reason": "RPC that lets a peer change scores — must be server-computed."
+      },
+      {
+        "rx": "get_multiplayer_authority\\(\\)\\s*!=\\s*1",
+        "reason": "Do not branch authority by \"not 1\" heuristics; use multiplayer.is_server()."
+      }
+    ],
+    "require": []
   },
   {
     "id": "SEC.SECRETS-SCAN",
     "severity": "blocker",
     "kind": "static",
-    "title": "No secrets in the game tree"
+    "title": "No secrets in the game tree",
+    "scope": [
+      "**/*.gd",
+      "**/*.json",
+      "**/*.cfg",
+      "**/*.env",
+      "**/*.txt",
+      "project.godot"
+    ],
+    "forbid": [
+      {
+        "rx": "(api[_-]?key|apikey|secret|token|password|passwd|bearer)\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-]{16,}[\"']",
+        "reason": "Hardcoded credential-shaped string found. Move to server env config."
+      },
+      {
+        "rx": "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        "reason": "Private key material in the tree."
+      },
+      {
+        "rx": "(sk|pk)_(live|test)_[A-Za-z0-9]{16,}",
+        "reason": "Payment-provider style key found."
+      }
+    ],
+    "require": []
   },
   {
     "id": "SEC.RATE-LIMIT",
     "severity": "major",
     "kind": "static",
-    "title": "Server-side rate limiting on client messages"
+    "title": "Server-side rate limiting on client messages",
+    "scope": [
+      "**/*.gd"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "rate_limit|RATE_LIMIT|_last_msg|msg_budget|_kick",
+        "reason": "No rate-limiting/kick mechanism found on the server receive path."
+      }
+    ]
   },
   {
     "id": "SEC.SANITIZE",
@@ -261,19 +434,53 @@
     "id": "GFX.FPS-BUDGET",
     "severity": "blocker",
     "kind": "static",
-    "title": "Target FPS declared and enforced"
+    "title": "Target FPS declared and enforced",
+    "scope": [
+      "project.godot"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "rendering_method",
+        "reason": "project.godot must declare the rendering method explicitly."
+      },
+      {
+        "rx": "max_fps|vsync",
+        "reason": "Frame pacing must be declared (max_fps or vsync) — the FPS target is a setting, not a wish."
+      }
+    ]
   },
   {
     "id": "GFX.RENDER-SCALE",
     "severity": "major",
     "kind": "static",
-    "title": "Explicit quality configuration"
+    "title": "Explicit quality configuration",
+    "scope": [
+      "project.godot"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "\\[rendering\\]|rendering_method|msaa_3d|scaling_3d",
+        "reason": "Rendering settings section must exist (declared quality, not defaults-by-accident)."
+      }
+    ]
   },
   {
     "id": "GFX.RENDERER-QUALITY",
     "severity": "major",
     "kind": "static",
-    "title": "Renderer quality pipeline declared (3D)"
+    "title": "Renderer quality pipeline declared (3D)",
+    "scope": [
+      "project.godot"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "msaa_3d|environment\\/|tonemap|shadow",
+        "reason": "Renderer/environment quality must be declared (MSAA, environment, tonemap, or shadow settings)."
+      }
+    ]
   },
   {
     "id": "GFX.RENDER-SMOKE",
@@ -297,7 +504,17 @@
     "id": "QA.TESTS-PRESENT",
     "severity": "blocker",
     "kind": "static",
-    "title": "Test suite present in tree"
+    "title": "Test suite present in tree",
+    "scope": [
+      "tests/**"
+    ],
+    "forbid": [],
+    "require": [
+      {
+        "rx": "GDK:TEST",
+        "reason": "tests/ must contain a GDK-marked headless test script."
+      }
+    ]
   },
   {
     "id": "QA.TESTS-PASS",

@@ -378,7 +378,21 @@ async function main(): Promise<void> {
         process.exit(2);
       }
       if (wantJson) {
-        console.log(JSON.stringify(rules.map((r) => ({ id: r.id, severity: r.severity, kind: r.kind, title: r.title })), null, 2));
+        // the standards manifest: id/severity/kind/title PLUS the declarative
+        // check (scope + pattern sources) so gate-pattern edits are visible
+        console.log(JSON.stringify(rules.map((r) => ({
+          id: r.id,
+          severity: r.severity,
+          kind: r.kind,
+          title: r.title,
+          ...(r.check
+            ? {
+                scope: r.check.scope,
+                forbid: (r.check.forbid ?? []).map((f) => ({ rx: f.rx.source, reason: f.reason })),
+                require: (r.check.require ?? []).map((q) => ({ rx: q.rx.source, reason: q.reason })),
+              }
+            : {}),
+        })), null, 2));
         process.exit(0);
       }
       for (const r of rules) {
