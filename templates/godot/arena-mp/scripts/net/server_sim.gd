@@ -236,12 +236,30 @@ func submit_input(msg: Dictionary) -> void:
 	submit_input_local(pid, msg)
 
 
+func _sanitize_msg(msg: Dictionary) -> Dictionary:
+	# Trust boundary (SEC.INPUT-FUZZ): a hostile client sends any shape —
+	# wrong types, missing fields, extra injected state. Only seq (numeric)
+	# and mv (2 numerics) survive; everything else is dropped here, before
+	# any authoritative code touches it.
+	var out := {"seq": 0, "mv": [0.0, 0.0]}
+	var seq_v = msg.get("seq", 0)
+	if typeof(seq_v) == TYPE_INT or typeof(seq_v) == TYPE_FLOAT:
+		out["seq"] = int(seq_v)
+	var mv_v = msg.get("mv", null)
+	if typeof(mv_v) == TYPE_ARRAY and mv_v.size() >= 2 \
+			and (typeof(mv_v[0]) == TYPE_FLOAT or typeof(mv_v[0]) == TYPE_INT) \
+			and (typeof(mv_v[1]) == TYPE_FLOAT or typeof(mv_v[1]) == TYPE_INT):
+		out["mv"] = [float(mv_v[0]), float(mv_v[1])]
+	return out
+
+
 func submit_input_local(pid: int, msg: Dictionary) -> void:
-	# Server-side receive path: rate-limit, then queue for the next tick.
+	# Server-side receive path: shape-check, rate-limit, queue for next tick.
 	if not _is_authoritative():
 		return
 	if not players.has(pid):
 		return
+	msg = _sanitize_msg(msg)
 	var rl: Dictionary = _rate_limit.get(pid, {"tokens": 0, "strikes": 0})
 	if int(rl["tokens"]) <= 0:
 		rl["strikes"] = int(rl["strikes"]) + 1

@@ -96,4 +96,31 @@ export const securityRules: Rule[] = [
     standard:
       'Production multiplayer uses DTLS/TLS (ENet: dtls_client/dtls_server with a real certificate chain; WebSocket: wss). Plain transport is allowed only when the spec flags local dev — the gate report states this explicitly.',
   },
+  {
+    id: 'SEC.INPUT-FUZZ',
+    pillar: 'security',
+    title: 'The receive path survives a hostile fuzzing storm',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'The authoritative receive path is fuzzed headlessly with hostile shapes: wrong types (strings/objects/nulls where numbers belong), missing fields, absurd magnitudes, replayed and negative sequence numbers. The sim stays finite, consistent, and crash-free — every weird input either sanitizes or is rejected. An input contract that only handles the happy path is an exploit waiting for its finder.',
+  },
+  {
+    id: 'SEC.CHEAT-BOUNDS',
+    pillar: 'security',
+    title: 'Every known cheat vector is proven futile',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'One hostile simulation runs the whole cheat catalog at once — speed hack (sustained over-max input), teleport/state injection, score forgery, double-pickup of the same objective, input replay — and asserts none of it moved the authoritative state outside what legal play allows. Cheats are not "probably blocked"; each vector has a failing assertion if it works.',
+  },
+  {
+    id: 'SEC.DEBUG-SURFACE',
+    pillar: 'security',
+    title: 'Debug handles are read-only snapshots',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'Debug/verification handles exposed to the page (window.__gdk.*) hand out COPIES, never the live authoritative state. The gate attacks the surface from inside the browser — mutating score/position through the handle — and fails if the authoritative state changed. Anyone holding devtools is a hostile client.',
+  },
 ];

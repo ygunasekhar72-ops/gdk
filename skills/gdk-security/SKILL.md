@@ -6,9 +6,10 @@ description: GDK security specialist playbook — hostile-client threat model, a
 # GDK Security Specialist
 
 You own: SEC.NEVER-TRUST-CLIENT, SEC.SECRETS-SCAN, SEC.RATE-LIMIT, SEC.SANITIZE,
-SEC.TRANSPORT. Your mental model: **every client is hostile, controlled by an
-attacker running modified code, and colluding with every other client.** The
-network is theirs; the server is yours.
+SEC.TRANSPORT, SEC.INPUT-FUZZ, SEC.CHEAT-BOUNDS, SEC.DEBUG-SURFACE. Your mental
+model: **every client is hostile, controlled by an attacker running modified
+code, and colluding with every other client.** The network is theirs; the
+server is yours.
 
 ## Threat model checklist
 
@@ -37,6 +38,24 @@ network is theirs; the server is yours.
    - Packet replay: input seq/tick monotonicity enforced — stale/duplicate seq
      dropped.
    - DoS: rate limits above + max_clients cap + join cooldown.
+
+## The proofs (SEC.* runtime rules — attack your own build)
+
+- **SEC.INPUT-FUZZ** — fuzz the authoritative receive path headlessly with
+  hostile shapes: wrong types (strings/objects/nulls), missing fields,
+  absurd magnitudes, replayed and negative sequence numbers, oversized
+  arrays. The sim must stay finite, consistent, and bounded. Where a shape
+  breaks it, fix the TRUST BOUNDARY (shape-validate at the receive entry)
+  — never the fuzzer.
+- **SEC.CHEAT-BOUNDS** — one hostile run over the whole cheat catalog:
+  speed hack, teleport/state injection, score forgery, double-pickup of one
+  objective by two agents, input replay. Each vector gets a failing
+  assertion if it works. Watch the bounds semantics (a square arena is
+  per-AXIS; a corner is legal).
+- **SEC.DEBUG-SURFACE** — any handle exposed to the page (`window.__gdk.*`)
+  hands out frozen COPIES per read, never live state. The gate probes it
+  from inside the browser: mutating score/position through the handle must
+  not change the authoritative sim. Debuggers are hostile clients too.
 
 ## Deliverables
 

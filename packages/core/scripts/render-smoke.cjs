@@ -88,6 +88,26 @@ if (phases.length === 0) phases.push(0);
       return { drawCalls: typeof c.calls === 'number' ? c.calls : null, triangles: typeof c.triangles === 'number' ? c.triangles : null };
     });
 
+    // SEC.DEBUG-SURFACE probe (first phase only): attack the debug handle
+    // from inside the page — a hostile client with devtools does exactly this.
+    let debugSurface = null;
+    if (pi === 0) {
+      debugSurface = await page.evaluate(() => {
+        const g = window.__gdk;
+        if (!g || !g.state) return { exposed: false, immutable: null, internalScore: null };
+        let threw = false;
+        const before = { score: window.__gdk.state.score };
+        try {
+          window.__gdk.state.score = 999;
+          window.__gdk.state.player.pos.x += 50;
+        } catch (e) {
+          threw = true; // a frozen surface throws in strict mode — that's fine
+        }
+        const internalScore = window.__gdk.state.score; // fresh read = internal view
+        return { exposed: true, threw, immutable: internalScore === before.score, internalScore };
+      });
+    }
+
     let analysis = null;
     let changed = null;
     let decodeError = null;
@@ -108,6 +128,7 @@ if (phases.length === 0) phases.push(0);
       changedCenterRatio: changed ? changed.center : null,
       drawCalls: info ? info.drawCalls : null,
       triangles: info ? info.triangles : null,
+      debugSurface,
       consoleErrors: errors,
       decodeError,
     });
@@ -174,12 +195,17 @@ if (phases.length === 0) phases.push(0);
   if (globalErrors.length > 0) {
     problems.push(`console/page errors: ${globalErrors.slice(0, 3).join(' | ')}`);
   }
+  const ds = phaseResults[0].debugSurface;
+  if (ds && ds.exposed && ds.immutable !== true) {
+    problems.push(`SEC.DEBUG-SURFACE: mutating the debug handle changed authoritative state (score after attack: ${ds.internalScore})`);
+  }
 
   if (problems.length > 0) fail(problems.join('; '));
   const lum = phaseResults.map((p) => (p.pixels ? p.pixels.luminanceMean : '?')).join('/');
   const dcalls = phaseResults.map((p) => (p.drawCalls ?? 'n/a')).join('/');
   const chg = phaseResults[0].changedCenterRatio !== null ? ` center=${(phaseResults[0].changedCenterRatio * 100).toFixed(2)}%` : '';
-  console.log(`GDK:OK rendercheck: fps=${fps} p95=${frameTiming.p95Ms}ms drawCalls=${dcalls}/${BUDGETS.maxDrawCalls} lum=${lum}${chg} phases=${phaseResults.length} consoleErrors=0`);
+  const dbg = ds && ds.exposed ? ` debug-surface=immutable` : '';
+  console.log(`GDK:OK rendercheck: fps=${fps} p95=${frameTiming.p95Ms}ms drawCalls=${dcalls}/${BUDGETS.maxDrawCalls} lum=${lum}${chg} phases=${phaseResults.length} consoleErrors=0${dbg}`);
   console.log('GDK:RENDERCHECK-PASS');
   process.exit(0);
 })().catch((e) => {

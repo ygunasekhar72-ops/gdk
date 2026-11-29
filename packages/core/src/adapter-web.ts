@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { EngineAdapter } from './gates.js';
 import { loadSpec } from './spec.js';
 import { godotAdapter } from './adapter-godot.js';
-import { runRenderCheck } from './rendercheck.js';
+import { runRenderCheck, type RenderCheckReport } from './rendercheck.js';
 import type { GameSpec, Rule, RuleResult } from './types.js';
 
 /**
@@ -36,11 +36,15 @@ const RUNTIME_RULE_IDS = new Set([
   'NAT.THREAT-RESPONSE',
   'NAT.AMBIENT-LIFE',
   'NAT.DAY-CYCLE',
-  'PEAK.PHASE-SWEEP',
+  'SEC.INPUT-FUZZ',
+  'SEC.CHEAT-BOUNDS',
   'PEAK.STORM-TRUTHS',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
 ]);
+
+/** Rules served by the shared browser pass (one rendercheck run). */
+const BROWSER_RULE_IDS = new Set(['GFX.RENDER-SMOKE', 'PEAK.PHASE-SWEEP', 'SEC.DEBUG-SURFACE']);
 
 interface CheckOverride {
   scope?: string[];
@@ -257,30 +261,38 @@ async function runTestRules(root: string, rules: Rule[]): Promise<RuleResult[]> 
   });
 }
 
-async function runRenderSmokeRule(root: string, rule: Rule, sweepPhases?: number[]): Promise<RuleResult> {
-  const res = await runRenderCheck(root, { sweepPhases });
+function mapBrowserRule(rule: Rule, res: { status: 'pass' | 'fail' | 'skipped'; message: string; report: RenderCheckReport | null; outDir: string | null }, wantSweep: boolean): RuleResult {
   if (res.status !== 'pass') {
     return { ruleId: rule.id, status: res.status, severity: rule.severity, evidence: [], message: res.message };
   }
   const rep = res.report;
   const evidence: string[] = [];
-  if (rep) {
+  let message = '';
+  if (rule.id === 'SEC.DEBUG-SURFACE') {
+    const ds = rep?.phases?.[0]?.debugSurface ?? null;
+    if (!ds || !ds.exposed) {
+      return { ruleId: rule.id, status: 'pass', severity: rule.severity, evidence: [], message: 'no page-facing debug surface exposed — nothing to attack' };
+    }
+    if (ds.immutable !== true) {
+      return { ruleId: rule.id, status: 'fail', severity: rule.severity, evidence: [`internalScore after attack: ${ds.internalScore}`], message: 'debug handle leaks live authoritative state' };
+    }
+    evidence.push(`attack probe: score mutation through window.__gdk.state ignored (internal score still ${ds.internalScore})`);
+    message = 'debug surface hands out frozen copies — hostile-devtools mutation ignored';
+  } else if (rep) {
     if (rep.sweep && rep.phases) {
       evidence.push(`phases=${rep.phases.map((p) => `t${p.boot}:lum=${p.pixels ? p.pixels.luminanceMean : '?'}:dc=${p.drawCalls ?? 'n/a'}`).join(' ')}`);
+      message = `day-phase sweep (${rep.phases.length} phases) render proof ok`;
     } else {
       const chg = rep.pixels.changedRatio !== null ? `${(rep.pixels.changedRatio * 100).toFixed(1)}%` : 'n/a';
       evidence.push(`fps=${rep.fps} p95=${rep.frameTiming.p95Ms}ms`, `frameA=${rep.frameABytes}B motion-changed=${chg}`);
       evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'} lum=${rep.pixels.primary ? rep.pixels.primary.luminanceMean : 'n/a'}`);
+      message = 'headless render proof ok';
     }
     if (rep.consoleErrors.length > 0) evidence.push(...rep.consoleErrors.slice(0, 3));
+    message += ` — evidence in ${res.outDir}`;
   }
-  return {
-    ruleId: rule.id,
-    status: 'pass',
-    severity: rule.severity,
-    evidence,
-    message: `${sweepPhases ? `day-phase sweep (${sweepPhases.length} phases) ` : ''}render proof ok — screenshots + rendercheck.json kept in ${res.outDir}`,
-  };
+  void wantSweep;
+  return { ruleId: rule.id, status: 'pass', severity: rule.severity, evidence, message };
 }
 
 export const webAdapter: EngineAdapter & {
@@ -295,17 +307,17 @@ export const webAdapter: EngineAdapter & {
   },
 
   async runRuntimeRules(root: string, rules: Rule[]): Promise<RuleResult[]> {
-    // Render proofs run their own browser passes, independent of the test suite:
-    // GFX.RENDER-SMOKE = the boot phase; PEAK.PHASE-SWEEP = every day-cycle phase.
-    const smoke = rules.filter((r) => r.id === 'GFX.RENDER-SMOKE');
-    const sweep = rules.filter((r) => r.id === 'PEAK.PHASE-SWEEP');
-    const rest = rules.filter((r) => r.id !== 'GFX.RENDER-SMOKE' && r.id !== 'PEAK.PHASE-SWEEP');
+    // Browser-backed rules (render truth, day sweep, debug-surface attack)
+    // share ONE rendercheck run — a sweep whenever any of them is present.
+    const browser = rules.filter((r) => BROWSER_RULE_IDS.has(r.id));
+    const rest = rules.filter((r) => !BROWSER_RULE_IDS.has(r.id));
     const results: RuleResult[] = [];
-    for (const r of smoke) {
-      results.push(await runRenderSmokeRule(root, r));
-    }
-    for (const r of sweep) {
-      results.push(await runRenderSmokeRule(root, r, [0, 1800, 3600, 5400]));
+    if (browser.length > 0) {
+      const wantSweep = rules.some((r) => r.id === 'PEAK.PHASE-SWEEP');
+      const res = await runRenderCheck(root, wantSweep ? { sweepPhases: [0, 1800, 3600, 5400] } : {});
+      for (const r of browser) {
+        results.push(mapBrowserRule(r, res, wantSweep));
+      }
     }
     if (rest.length > 0) {
       results.push(...(await runTestRules(root, rest)));

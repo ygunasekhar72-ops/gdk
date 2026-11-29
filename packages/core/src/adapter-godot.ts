@@ -30,6 +30,8 @@ const RUNTIME_RULE_IDS = new Set([
   'NAT.THREAT-RESPONSE',
   'NAT.AMBIENT-LIFE',
   'NET.POSITION-AUTH',
+  'SEC.INPUT-FUZZ',
+  'SEC.CHEAT-BOUNDS',
   'PEAK.STORM-TRUTHS',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
@@ -202,6 +204,10 @@ export const godotAdapter: EngineAdapter & {
       }
       if (r.id === 'PEAK.PHASE-SWEEP') {
         results.push(skipResult(r, 'day-phase sweep is web-adapter-only (this project declares no day cycle)'));
+        continue;
+      }
+      if (r.id === 'SEC.DEBUG-SURFACE') {
+        results.push(skipResult(r, 'no browser-facing debug surface in this project (the template ships no page handle)'));
         continue;
       }
       if (!RUNTIME_RULE_IDS.has(r.id)) {

@@ -81,6 +81,7 @@ export interface RenderPhaseResult {
   changedCenterRatio: number | null;
   drawCalls: number | null;
   triangles: number | null;
+  debugSurface: { exposed: boolean; immutable: boolean | null; internalScore: number | null } | null;
   consoleErrors: string[];
   decodeError: string | null;
 }
