@@ -119,7 +119,8 @@ const MIME: Record<string, string> = {
 
 // Minimal static server so `gdk rendercheck` works on any built web project
 // with zero project-side setup. Directory containment checked per request.
-function startStaticServer(dir: string): Promise<{ port: number; close: () => void }> {
+/** Minimal static server shared by the render proof and agent playtesting. */
+export function startStaticServer(dir: string): Promise<{ port: number; close: () => void }> {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);

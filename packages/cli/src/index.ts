@@ -8,6 +8,7 @@ import {
   runRenderCheck,
   runSelfcheck,
   runDoctor,
+  runPlaytest,
   compactGateJson,
   launchBlock,
   repairMissions,
@@ -40,6 +41,9 @@ USAGE
                                          template integrity, evidence rule-refs (AGENT.* rules)
   gdk doctor                             Environment diagnostic: node/godot/playwright/display/git —
                                          what works on this machine (Linux-first, CI-aware)
+  gdk playtest <projectDir> [--json]     An agent PLAYS the built game (keyboard-only bot) and
+                                         [--max-seconds n] [--module-path dir]   reports per-pillar gaps: logic/physics/naturalism/
+                                         graphics/security — evidence screenshots kept
   gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|conduct|logic|multiplayer|security|qa)
                                          [--json]  emit the catalog as JSON (the standards manifest)
 
@@ -286,6 +290,36 @@ async function main(): Promise<void> {
         console.log(m.mission);
       }
       process.exit(1);
+    }
+
+    if (cmd === 'playtest') {
+      const dir = args[1];
+      if (!dir) {
+        console.error('usage: gdk playtest <projectDir> [--json] [--max-seconds n] [--module-path dir]');
+        process.exit(2);
+      }
+      const wantJson = args.includes('--json');
+      const secsArg = argValue(args, '--max-seconds');
+      const modulePaths: string[] = [];
+      for (let i = 0; i < args.length - 1; i++) {
+        if (args[i] === '--module-path') modulePaths.push(args[i + 1]);
+      }
+      const res = await runPlaytest(nodePath.resolve(dir), {
+        modulePaths,
+        maxSeconds: secsArg ? Number(secsArg) : undefined,
+      });
+      if (wantJson) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        const icon = res.status === 'pass' ? 'PASS' : res.status === 'fail' ? 'FAIL' : 'SKIP';
+        console.log(`GDK Playtest — ${nodePath.basename(nodePath.resolve(dir))} [${icon}]`);
+        console.log(res.message);
+        for (const f of res.findings) {
+          console.log(`  [${f.verdict === 'ok' ? 'OK ' : 'GAP'}] ${f.pillar.padEnd(10)} ${f.detail}`);
+        }
+        if (res.outDir) console.log(`  evidence: ${res.outDir}`);
+      }
+      process.exit(res.status === 'fail' ? 1 : 0);
     }
 
     if (cmd === 'doctor') {
