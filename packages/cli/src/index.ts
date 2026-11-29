@@ -9,6 +9,7 @@ import {
   runSelfcheck,
   runDoctor,
   runPlaytest,
+  runE2E,
   compactGateJson,
   launchBlock,
   repairMissions,
@@ -44,6 +45,8 @@ USAGE
   gdk playtest <projectDir> [--json]     An agent PLAYS the built game (keyboard-only bot) and
                                          [--max-seconds n] [--module-path dir]   reports per-pillar gaps: logic/physics/naturalism/
                                          graphics/security — evidence screenshots kept
+  gdk e2e <spec> [--dir <freshDir>]      The whole pipeline in one command: plan → scaffold →
+                                         [--skip-playtest] [--out report.md]   53 gates → render proof → agent playtest → honest report
   gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|conduct|logic|multiplayer|security|qa)
                                          [--json]  emit the catalog as JSON (the standards manifest)
 
@@ -320,6 +323,28 @@ async function main(): Promise<void> {
         if (res.outDir) console.log(`  evidence: ${res.outDir}`);
       }
       process.exit(res.status === 'fail' ? 1 : 0);
+    }
+
+    if (cmd === 'e2e') {
+      const positional = args[1];
+      if (!positional || positional.startsWith('--')) {
+        console.error('usage: gdk e2e <spec> [--dir <freshDir>] [--skip-playtest] [--module-path dir]');
+        process.exit(2);
+      }
+      const dirArg = argValue(args, '--dir');
+      const modulePaths: string[] = [];
+      for (let i = 0; i < args.length - 1; i++) {
+        if (args[i] === '--module-path') modulePaths.push(args[i + 1]);
+      }
+      const res = await runE2E(positional, {
+        dir: dirArg,
+        skipPlaytest: args.includes('--skip-playtest'),
+        modulePaths,
+      });
+      console.log(res.report);
+      const out = argValue(args, '--out');
+      if (out) fs.writeFileSync(nodePath.resolve(out), res.report + '\n', 'utf8');
+      process.exit(res.accepted ? 0 : 1);
     }
 
     if (cmd === 'doctor') {

@@ -1,0 +1,17 @@
+{
+  "name": "gdk-web-openworld",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "GDK web template — top-down open-world driving (3D), engineered through GDK gates.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/gdk_sim.test.ts"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

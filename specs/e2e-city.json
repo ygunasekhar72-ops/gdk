@@ -1,0 +1,10 @@
+{
+  "name": "e2e-city",
+  "genre": "openworld-driving",
+  "engine": "web",
+  "dimensions": "3d",
+  "multiplayer": { "enabled": false, "maxPlayers": 1, "tickRate": 60 },
+  "physics": { "needs": true, "tickRate": 60, "gravity": [0, -9.8, 0] },
+  "graphics": { "targetFps": 60, "qualityPreset": "medium", "maxDrawCalls": 300, "maxTriangles": 1000000 },
+  "security": { "dedicatedServer": false, "chat": false, "economy": false }
+}

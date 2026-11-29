@@ -11,3 +11,4 @@ export * from './selfcheck.js';
 export * from './launch.js';
 export * from './envcheck.js';
 export * from './playtest.js';
+export * from './e2e.js';

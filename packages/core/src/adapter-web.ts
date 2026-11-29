@@ -364,7 +364,8 @@ export const webAdapter: EngineAdapter & {
     const webSpec: GameSpec = {
       ...spec,
       engine: 'web',
-      dimensions: '2d',
+      // dimensions come from the caller's spec (the open-world template is 3D);
+      // the web template ships single-player with the proof suite enabled
       multiplayer: { enabled: false, mode: undefined, maxPlayers: undefined, tickRate: undefined },
       physics: { needs: true, tickRate: 60, gravity: [0, -9.8, 0] },
     };
