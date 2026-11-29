@@ -51,6 +51,13 @@ const LIMITATIONS = [
   'Secrets/transport policies (SEC.SANITIZE, SEC.TRANSPORT) are advisory until a spec declares chat/economy/production transport.',
 ];
 
+/** npm via npm-cli.js and the running node — argument-list spawn on every
+ *  platform: no shell string, no .cmd shim (injection-safe by construction). */
+function npmSpawn(args: string[]): { bin: string; args: string[] } {
+  const npmCli = nodePath.join(nodePath.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  return { bin: process.execPath, args: [npmCli, ...args] };
+}
+
 function adapterFor(spec: GameSpec) {
   if (spec.engine === 'godot') return godotAdapter;
   if (spec.engine === 'web') return webAdapter;
@@ -89,18 +96,28 @@ export async function runE2E(specPath: string, opts: E2EOptions = {}): Promise<E
   const scaffolded = adapter.scaffoldProject(dir, spec);
   steps.push({ step: 'scaffold', status: 'pass', detail: `${scaffolded.files} files from the ${spec.engine} template into ${dir}` });
 
-  // 2b. project dependencies (web: typescript/three needed by `npm test`)
+  // 2b. project dependencies + build (web: typescript/three needed by `npm
+  // test`; everything that renders the game needs dist/ to exist first)
   if (spec.engine === 'web') {
+    const installSpawn = npmSpawn(['install', '--no-save']);
     const installed = await new Promise<{ ok: boolean; out: string }>((resolve) => {
-      // npm on Windows is npm.cmd — spawn through cmd.exe (same as the web
-      // adapter's test runner); argument-list spawn, no shell string built
-      const isWin = process.platform === 'win32';
-      execFile(isWin ? 'cmd.exe' : 'npm', isWin ? ['/d', '/s', '/c', 'npm install --no-save'] : ['install', '--no-save'], { timeout: 240_000, shell: false, cwd: dir }, (err, stdout, stderr) => {
+      execFile(installSpawn.bin, installSpawn.args, { timeout: 240_000, shell: false, cwd: dir }, (err, stdout, stderr) => {
         resolve({ ok: !err, out: String(stdout || stderr || '').trim().split('\n').slice(-1)[0] ?? '' });
       });
     });
     steps.push({ step: 'install', status: installed.ok ? 'pass' : 'fail', detail: installed.ok ? installed.out : `npm install failed: ${installed.out}` });
     accepted = accepted && installed.ok;
+
+    if (installed.ok) {
+      const buildSpawn = npmSpawn(['run', 'build']);
+      const built = await new Promise<{ ok: boolean; out: string }>((resolve) => {
+        execFile(buildSpawn.bin, buildSpawn.args, { timeout: 240_000, shell: false, cwd: dir }, (err, stdout, stderr) => {
+          resolve({ ok: !err, out: String(stderr || stdout || '').trim().split('\n').slice(-1)[0] ?? '' });
+        });
+      });
+      steps.push({ step: 'build', status: built.ok ? 'pass' : 'fail', detail: built.ok ? 'tsc build ok' : `build failed: ${built.out}` });
+      accepted = accepted && built.ok;
+    }
   }
 
   // 3. gates (all pillars)

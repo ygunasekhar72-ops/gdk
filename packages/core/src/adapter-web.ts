@@ -307,20 +307,21 @@ export const webAdapter: EngineAdapter & {
   },
 
   async runRuntimeRules(root: string, rules: Rule[]): Promise<RuleResult[]> {
-    // Browser-backed rules (render truth, day sweep, debug-surface attack)
-    // share ONE rendercheck run — a sweep whenever any of them is present.
+    // The test suite runs FIRST (its npm test builds dist/) — the browser-
+    // backed rules (render truth, day sweep, debug-surface attack) must see
+    // a built project, or a fresh scaffold renders a 404 and reads as frozen.
     const browser = rules.filter((r) => BROWSER_RULE_IDS.has(r.id));
     const rest = rules.filter((r) => !BROWSER_RULE_IDS.has(r.id));
     const results: RuleResult[] = [];
+    if (rest.length > 0) {
+      results.push(...(await runTestRules(root, rest)));
+    }
     if (browser.length > 0) {
       const wantSweep = rules.some((r) => r.id === 'PEAK.PHASE-SWEEP');
       const res = await runRenderCheck(root, wantSweep ? { sweepPhases: [0, 1800, 3600, 5400] } : {});
       for (const r of browser) {
         results.push(mapBrowserRule(r, res, wantSweep));
       }
-    }
-    if (rest.length > 0) {
-      results.push(...(await runTestRules(root, rest)));
     }
     return results;
   },
