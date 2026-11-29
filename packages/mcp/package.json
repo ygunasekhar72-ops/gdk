@@ -1,6 +1,6 @@
 {
   "name": "@gdk/mcp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "GDK MCP server — exposes planning, standards, scaffolding and quality gates to any MCP client.",
   "type": "module",
   "bin": {
@@ -18,5 +18,10 @@
     "typescript": "^5.6.0",
     "@types/node": "^22.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ygunasekhar72-ops/gdk.git"
+  },
+  "author": "ygunasekhar72-ops"
 }

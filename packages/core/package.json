@@ -1,6 +1,6 @@
 {
   "name": "@gdk/core",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "GDK core — pillar standards, gate runner, team planner. Engine-agnostic.",
   "type": "module",
   "main": "dist/index.js",
@@ -13,5 +13,10 @@
     "typescript": "^5.6.0",
     "@types/node": "^22.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ygunasekhar72-ops/gdk.git"
+  },
+  "author": "ygunasekhar72-ops"
 }

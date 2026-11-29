@@ -1,6 +1,6 @@
 {
   "name": "gdk-monorepo",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "GDK — Game Development Kit for AI agents. Orchestrates specialist agents and enforces absolute-quality gates (graphics, physics, logic, multiplayer, security) on game projects.",
   "workspaces": [
@@ -18,5 +18,10 @@
   "license": "MIT",
   "devDependencies": {
     "typescript": "^5.6.3"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ygunasekhar72-ops/gdk.git"
+  },
+  "author": "ygunasekhar72-ops"
 }
