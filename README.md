@@ -18,8 +18,9 @@ them three things:
 The same game ("Mini GTA", top-down open-world driving for the browser) built
 twice by AI agents — once **without** GDK (ungoverned: one 1,041-line script,
 variable timestep, zero verification) and once **through the GDK pipeline**
-(spec → planner → phased build → **acceptance PASS**: 18 rules green with
-evidence, 9 honest N/A skips, 7-test headless proof suite):
+(spec → planner → phased build → **acceptance PASS**: 20 rules green with
+evidence — including a headless render proof that keeps screenshots —
+9 honest N/A skips, 7-test headless suite):
 
 **Live preview (both playable): https://ygunasekhar72-ops.github.io/gdk-preview/**
 · case-study repo: [gdk-preview](https://github.com/ygunasekhar72-ops/gdk-preview)
@@ -32,19 +33,21 @@ evidence, 9 honest N/A skips, 7-test headless proof suite):
 | Physics/Maths | Same inputs + same seed ⇒ same world, proven by headless test | `PHY.FIXED-TIMESTEP`, `PHY.DETERMINISM`, `PHY.SANITY-SIM` |
 | Logic | Game flow is an explicit FSM; sim and render are separate layers | `LOG.FSM`, `LOG.SIM-RENDER-SEPARATION`, `LOG.EVENTS-DETERMINISTIC` |
 | Security | Every client is hostile and colluding with every other client | `SEC.NEVER-TRUST-CLIENT`, `SEC.SECRETS-SCAN`, `SEC.RATE-LIMIT` |
-| Graphics | Hit the FPS target with the best-looking frame that fits | `GFX.FPS-BUDGET`, `GFX.RENDER-SCALE`, `GFX.ASSET-BUDGET` |
+| Graphics | Hit the FPS target with the best-looking frame that fits — and prove the frame exists | `GFX.FPS-BUDGET`, `GFX.RENDER-SCALE`, `GFX.RENDERER-QUALITY`, `GFX.RENDER-SMOKE`, `GFX.ASSET-BUDGET` |
 | QA | No green report, no build | `QA.TESTS-PASS`, `QA.PLAYTEST-SCRIPT`, `QA.SPEC-COMPLETE` |
 
-Full catalog: `gdk standards all` (27 rules).
+Full catalog: `gdk standards all` (29 rules).
 
 ## The three doors
 
 ```
-                     ┌─────────────────────────────┐
-   MCP client        │  packages/mcp   gdk_plan_game   gdk_run_gates   │
-   (Cursor, ZCode…) ─▶  packages/cli   gdk new · plan · gates · agents │
-   terminal/agent    │  skills/ + agents/  specialist playbooks       │
-                     └─────────────────────────────┘
+                     ┌──────────────────────────────────────────────┐
+   MCP client        │  packages/mcp   gdk_plan_game · gdk_run_gates │
+   (Cursor, ZCode…) ─▶                · gdk_rendercheck               │
+   terminal/agent    │  packages/cli   gdk new · plan · gates       │
+                     │                · rendercheck · agents        │
+   terminal/agent    │  skills/ + agents/  specialist playbooks     │
+                     └──────────────────────────────────────────────┘
                                    │
                           packages/core (rules, planner, gate runner)
                                    │

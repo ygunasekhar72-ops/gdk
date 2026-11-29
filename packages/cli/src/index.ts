@@ -5,6 +5,7 @@ import {
   loadSpec,
   planTeam,
   runGates,
+  runRenderCheck,
   godotAdapter,
   adapterForProject,
   ALL_RULES,
@@ -22,6 +23,8 @@ USAGE
   gdk plan [--spec <file|'-'>]           Print the agent team plan (phases + roster) for a spec
   gdk agents [--spec <file|'-'>]         Print the specialist agent roster + missions
   gdk gates <projectDir> [--json]        Run all GDK quality gates against a project
+  gdk rendercheck <projectDir> [--json]  Headless render proof (GFX.RENDER-SMOKE): screenshots,
+                                         [--url u] [--min-fps n] [--module-path dir]   FPS, draw calls, motion, errors
   gdk standards [pillar]                 Print rule catalog (all | graphics|physics|logic|multiplayer|security|qa)
 
 EXAMPLES
@@ -146,6 +149,36 @@ async function main(): Promise<void> {
         console.log(renderReport(report));
       }
       process.exit(report.passed ? 0 : 1);
+    }
+
+    if (cmd === 'rendercheck') {
+      const dir = args[1];
+      if (!dir) {
+        console.error('usage: gdk rendercheck <projectDir> [--json] [--url <url>] [--module-path <dir>]');
+        process.exit(2);
+      }
+      const wantJson = args.includes('--json');
+      const urlArg = argValue(args, '--url');
+      const fpsArg = argValue(args, '--min-fps');
+      const modulePaths: string[] = [];
+      for (let i = 0; i < args.length - 1; i++) {
+        if (args[i] === '--module-path') modulePaths.push(args[i + 1]);
+      }
+      const root = nodePath.resolve(dir);
+      const res = await runRenderCheck(root, { url: urlArg, minFps: fpsArg ? Number(fpsArg) : undefined, modulePaths });
+      if (wantJson) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        const icon = res.status === 'pass' ? 'PASS' : res.status === 'fail' ? 'FAIL' : 'SKIP';
+        console.log(`GDK Rendercheck — ${nodePath.basename(root)} [${icon}]`);
+        console.log(res.message);
+        if (res.report) {
+          console.log(`  fps=${res.report.fps}  frameA=${res.report.frameABytes}B  frameB=${res.report.frameBBytes}B  motion=${res.report.framesIdentical ? 'FROZEN' : 'live'}`);
+          console.log(`  drawCalls=${res.report.drawCalls ?? 'n/a'}  triangles=${res.report.triangles ?? 'n/a'}  consoleErrors=${res.report.consoleErrors.length}`);
+        }
+        if (res.outDir) console.log(`  evidence: ${res.outDir}`);
+      }
+      process.exit(res.status === 'fail' ? 1 : 0);
     }
 
     if (cmd === 'standards') {

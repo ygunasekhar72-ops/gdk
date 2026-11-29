@@ -6,3 +6,4 @@ export * from './planner.js';
 export * from './gates.js';
 export * from './adapter-godot.js';
 export * from './adapter-web.js';
+export * from './rendercheck.js';

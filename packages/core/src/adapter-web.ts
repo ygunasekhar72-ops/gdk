@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { EngineAdapter } from './gates.js';
 import { loadSpec } from './spec.js';
 import { godotAdapter } from './adapter-godot.js';
+import { runRenderCheck } from './rendercheck.js';
 import type { GameSpec, Rule, RuleResult } from './types.js';
 
 /**
@@ -135,6 +136,19 @@ const WEB_OVERRIDES: Record<string, CheckOverride> = {
   'QA.TESTS-PRESENT': {
     scope: ['tests/**'],
   },
+  'GFX.RENDERER-QUALITY': {
+    scope: ['src/**'],
+    require: [
+      {
+        rx: /toneMapping|ACESFilmic|outputColorSpace|colorSpace/,
+        reason: 'Tone mapping / color space must be declared for 3D rendering (no defaults-by-accident).',
+      },
+      {
+        rx: /shadowMap|castShadow|receiveShadow|shadow/,
+        reason: 'Shadow configuration must be declared for 3D rendering (no defaults-by-accident).',
+      },
+    ],
+  },
 };
 
 function applyWebOverride(rule: Rule): Rule {
@@ -168,6 +182,75 @@ function runNodeTests(root: string): Promise<{ ok: boolean; code: number; stdout
   });
 }
 
+async function runTestRules(root: string, rules: Rule[]): Promise<RuleResult[]> {
+  const testsDir = nodePath.join(root, 'tests');
+  if (!fs.existsSync(testsDir)) {
+    return rules.map((r) => ({
+      ruleId: r.id,
+      status: 'skipped',
+      severity: r.severity,
+      evidence: [],
+      message: 'no tests/ directory in project',
+    }));
+  }
+  const run = await runNodeTests(root);
+  const passed = run.ok && /GDK:ALL-TESTS-PASS/.test(run.stdout);
+  const evidence = run.stdout
+    .split('\n')
+    .filter((l) => /GDK:(TEST|OK|FAIL)/.test(l))
+    .slice(0, 30);
+  return rules.map((r) => {
+    if (!RUNTIME_RULE_IDS.has(r.id)) {
+      return {
+        ruleId: r.id,
+        status: 'skipped' as const,
+        severity: r.severity,
+        evidence: [],
+        message: 'not mapped to the web runtime runner',
+      };
+    }
+    if (!passed) {
+      return {
+        ruleId: r.id,
+        status: 'fail' as const,
+        severity: r.severity,
+        evidence: evidence.length > 0 ? evidence : [run.stderr.slice(0, 400) || run.stdout.slice(0, 400)],
+        message: run.ok
+          ? 'node test suite ran but did not print GDK:ALL-TESTS-PASS'
+          : `node test suite failed (exit ${run.code})`,
+      };
+    }
+    return {
+      ruleId: r.id,
+      status: 'pass' as const,
+      severity: r.severity,
+      evidence,
+      message: 'headless node suite green (determinism, sanity, FSM, playtest)',
+    };
+  });
+}
+
+async function runRenderSmokeRule(root: string, rule: Rule): Promise<RuleResult> {
+  const res = await runRenderCheck(root);
+  if (res.status !== 'pass') {
+    return { ruleId: rule.id, status: res.status, severity: rule.severity, evidence: [], message: res.message };
+  }
+  const rep = res.report;
+  const evidence: string[] = [];
+  if (rep) {
+    evidence.push(`fps=${rep.fps}`, `frameA=${rep.frameABytes}B frameB=${rep.frameBBytes}B motion=${rep.framesIdentical ? 'FROZEN' : 'live'}`);
+    evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'}`);
+    if (rep.consoleErrors.length > 0) evidence.push(...rep.consoleErrors.slice(0, 3));
+  }
+  return {
+    ruleId: rule.id,
+    status: 'pass',
+    severity: rule.severity,
+    evidence,
+    message: `headless render proof ok — screenshots + rendercheck.json kept in ${res.outDir}`,
+  };
+}
+
 export const webAdapter: EngineAdapter & {
   templateDir: () => string;
   scaffoldProject: (destDir: string, spec: GameSpec) => { files: number };
@@ -180,51 +263,17 @@ export const webAdapter: EngineAdapter & {
   },
 
   async runRuntimeRules(root: string, rules: Rule[]): Promise<RuleResult[]> {
-    const testsDir = nodePath.join(root, 'tests');
-    if (!fs.existsSync(testsDir)) {
-      return rules.map((r) => ({
-        ruleId: r.id,
-        status: 'skipped',
-        severity: r.severity,
-        evidence: [],
-        message: 'no tests/ directory in project',
-      }));
+    // GFX.RENDER-SMOKE runs its own browser proof, independent of the test suite.
+    const smoke = rules.filter((r) => r.id === 'GFX.RENDER-SMOKE');
+    const rest = rules.filter((r) => r.id !== 'GFX.RENDER-SMOKE');
+    const results: RuleResult[] = [];
+    for (const r of smoke) {
+      results.push(await runRenderSmokeRule(root, r));
     }
-    const run = await runNodeTests(root);
-    const passed = run.ok && /GDK:ALL-TESTS-PASS/.test(run.stdout);
-    const evidence = run.stdout
-      .split('\n')
-      .filter((l) => /GDK:(TEST|OK|FAIL)/.test(l))
-      .slice(0, 30);
-    return rules.map((r) => {
-      if (!RUNTIME_RULE_IDS.has(r.id)) {
-        return {
-          ruleId: r.id,
-          status: 'skipped' as const,
-          severity: r.severity,
-          evidence: [],
-          message: 'not mapped to the web runtime runner',
-        };
-      }
-      if (!passed) {
-        return {
-          ruleId: r.id,
-          status: 'fail' as const,
-          severity: r.severity,
-          evidence: evidence.length > 0 ? evidence : [run.stderr.slice(0, 400) || run.stdout.slice(0, 400)],
-          message: run.ok
-            ? 'node test suite ran but did not print GDK:ALL-TESTS-PASS'
-            : `node test suite failed (exit ${run.code})`,
-        };
-      }
-      return {
-        ruleId: r.id,
-        status: 'pass' as const,
-        severity: r.severity,
-        evidence,
-        message: 'headless node suite green (determinism, sanity, FSM, playtest)',
-      };
-    });
+    if (rest.length > 0) {
+      results.push(...(await runTestRules(root, rest)));
+    }
+    return results;
   },
 
   transformRule(rule: Rule): Rule {

@@ -47,6 +47,11 @@ export function ruleAppliesToSpec(rule: Rule, spec: GameSpec | null): { applies:
       ? { applies: true, reason: '' }
       : { applies: false, reason: 'physics rule N/A: spec.physics.needs is false' };
   }
+  if (rule.id === 'GFX.RENDERER-QUALITY') {
+    return spec?.dimensions === '2d'
+      ? { applies: false, reason: 'renderer-quality rule N/A: spec declares a 2D project' }
+      : { applies: true, reason: '' };
+  }
   return { applies: true, reason: '' };
 }
 

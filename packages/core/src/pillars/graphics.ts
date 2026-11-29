@@ -12,7 +12,7 @@ export const graphicsRules: Rule[] = [
     severity: 'blocker',
     kind: 'static',
     standard:
-      'The spec declares a target FPS (GDK default 60; 120 for competitive action). The project configures vsync/max_fps accordingly and declares its renderer. The QA runtime gate measures average FPS on a reference scene within budget.',
+      'The spec declares a target FPS (GDK default 60; 120 for competitive action). The project configures vsync/max_fps accordingly and declares its renderer. GFX.RENDER-SMOKE measures FPS headlessly and records it as evidence.',
     check: {
       scope: ['project.godot'],
       require: [
@@ -40,6 +40,33 @@ export const graphicsRules: Rule[] = [
         },
       ],
     },
+  },
+  {
+    id: 'GFX.RENDERER-QUALITY',
+    pillar: 'graphics',
+    title: 'Renderer quality pipeline declared (3D)',
+    severity: 'major',
+    kind: 'static',
+    standard:
+      '3D projects declare their renderer quality pipeline explicitly: tone mapping or color space, and shadow configuration. Defaults-by-accident render differently on every machine — a reader of the config must know exactly what players get.',
+    check: {
+      scope: ['project.godot'],
+      require: [
+        {
+          rx: /rendering_method|environment\/|shadow/,
+          reason: 'Renderer/environment quality must be declared (rendering method, environment, or shadow settings).',
+        },
+      ],
+    },
+  },
+  {
+    id: 'GFX.RENDER-SMOKE',
+    pillar: 'graphics',
+    title: 'Headless render proof — the game actually looks like something',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'A headless browser run renders real frames of the built game: screenshot not blank, motion between frames, zero console or page errors, and FPS not catastrophic under software GL (floor 2 fps; FPS-vs-spec-target is recorded as evidence for hardware review, never invented). Draw calls and two evidence screenshots are kept in gate-reports/rendercheck/. A game nobody has watched render is not shipped.',
   },
   {
     id: 'GFX.ASSET-BUDGET',

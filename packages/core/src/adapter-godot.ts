@@ -78,6 +78,15 @@ export const godotAdapter: EngineAdapter & {
       .filter((l) => /GDK:(TEST|OK|FAIL)/.test(l))
       .slice(0, 30);
     return rules.map((r) => {
+      if (r.id === 'GFX.RENDER-SMOKE') {
+        return {
+          ruleId: r.id,
+          status: 'skipped',
+          severity: r.severity,
+          evidence: [],
+          message: 'render smoke not implemented for the godot adapter yet (headless run captures no pixels)',
+        };
+      }
       if (!RUNTIME_RULE_IDS.has(r.id)) {
         return {
           ruleId: r.id,

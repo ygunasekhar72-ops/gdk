@@ -6,6 +6,8 @@ import {
   loadSpec,
   planTeam,
   runGates,
+  runRenderCheck,
+  godotAdapter,
   adapterForProject,
   ALL_RULES,
   type GameSpec,
@@ -57,6 +59,23 @@ server.tool(
       return { content: [{ type: 'text', text: `unknown pillar: ${pillar}` }] };
     }
     return { content: [{ type: 'text', text: JSON.stringify(rules, null, 2) }] };
+  }
+);
+
+server.tool(
+  'gdk_rendercheck',
+  'Headless render proof for a built web game (GFX.RENDER-SMOKE): renders real frames, keeps two evidence screenshots, measures FPS/draw calls, fails on blank frame, frozen frame, console errors or catastrophic FPS. Requires playwright to be resolvable.',
+  { project_dir: z.string().describe('Absolute path to the built game project directory') },
+  async ({ project_dir }) => {
+    const res = await runRenderCheck(project_dir);
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `GDK rendercheck: ${res.status.toUpperCase()}\n${res.message}\n${res.report ? JSON.stringify(res.report, null, 2) : ''}`,
+        },
+      ],
+    };
   }
 );
 
