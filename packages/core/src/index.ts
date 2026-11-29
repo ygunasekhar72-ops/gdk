@@ -9,3 +9,4 @@ export * from './adapter-web.js';
 export * from './rendercheck.js';
 export * from './selfcheck.js';
 export * from './launch.js';
+export * from './envcheck.js';

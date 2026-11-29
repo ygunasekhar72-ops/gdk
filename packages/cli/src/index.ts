@@ -7,6 +7,7 @@ import {
   runGates,
   runRenderCheck,
   runSelfcheck,
+  runDoctor,
   compactGateJson,
   launchBlock,
   repairMissions,
@@ -37,6 +38,8 @@ USAGE
                                          [--url u] [--min-fps n] [--module-path dir]   FPS, draw calls, motion, errors
   gdk selfcheck [gdkRepoDir]             Agent-conduct integrity: gate manifest, marker hygiene,
                                          template integrity, evidence rule-refs (AGENT.* rules)
+  gdk doctor                             Environment diagnostic: node/godot/playwright/display/git —
+                                         what works on this machine (Linux-first, CI-aware)
   gdk standards [pillar]                 Print rule catalog (all | graphics|physics|naturalism|peak|conduct|logic|multiplayer|security|qa)
                                          [--json]  emit the catalog as JSON (the standards manifest)
 
@@ -283,6 +286,16 @@ async function main(): Promise<void> {
         console.log(m.mission);
       }
       process.exit(1);
+    }
+
+    if (cmd === 'doctor') {
+      const report = await runDoctor();
+      for (const item of report.items) {
+        const mark = item.ok ? 'ok  ' : item.level === 'critical' ? 'MISS' : 'skip';
+        console.log(`[${mark}] ${item.name.padEnd(10)} ${item.detail}`);
+      }
+      console.log(`Doctor verdict: ${report.ok ? '✅ usable' : '❌ critical dependency missing'} (${report.platform})`);
+      process.exit(report.ok ? 0 : 1);
     }
 
     if (cmd === 'selfcheck') {

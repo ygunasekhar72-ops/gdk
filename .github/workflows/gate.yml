@@ -1,0 +1,52 @@
+name: GDK self-gate
+
+# Phase 12 (Linux tools integration): the kit gates itself on Linux CI —
+# build, agent-conduct selfcheck, toolkit self-gate, a fresh `gdk new`
+# scaffold (proves the scaffolder on Linux), and BOTH demos with their
+# runtime proofs (godot session proofs + movie render proof under xvfb;
+# web render proof with headless chromium against the published preview copy).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  self-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install toolkit
+        run: |
+          npm ci
+          npm run build
+          npm i -D playwright --no-save
+          npx playwright install --with-deps chromium
+      - name: Install Godot 4.7.2 (SHA512-verified)
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt
+          grep "Godot_v4.7.2-stable_linux.x86_64.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q Godot_v4.7.2-stable_linux.x86_64.zip
+          sudo mv Godot_v4.7.2-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Agent-conduct selfcheck
+        run: node packages/cli/dist/index.js selfcheck .
+      - name: Toolkit self-gate (AGENT.* rules)
+        run: node packages/cli/dist/index.js gates . --compact
+      - name: Install xvfb (godot movie proof needs a display)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      - name: Scaffold a fresh project (proves `gdk new` on Linux)
+        run: node packages/cli/dist/index.js new coin-arena --dir demo/coin-arena
+      - name: Fresh-project gates (incl. live session proofs + movie render proof)
+        run: xvfb-run -a node packages/cli/dist/index.js gates demo/coin-arena --compact
+      - name: Check out the published web demo
+        uses: actions/checkout@v4
+        with:
+          repository: ygunasekhar72-ops/gdk-preview
+          path: preview
+      - name: Web demo gates (incl. day-phase sweep + debug-surface attack)
+        run: node packages/cli/dist/index.js gates preview/gdk --compact

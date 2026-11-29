@@ -1,0 +1,41 @@
+name: GDK gates
+
+# Phase 12 template: gates a GDK game project on Linux CI. This workflow is
+# scaffolded into new projects by `gdk new` — the GDK kit itself is checked
+# out as a sibling and the gates run against this repository's root.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ygunasekhar72-ops/gdk
+          path: gdk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the GDK toolkit
+        run: |
+          cd gdk
+          npm ci
+          npm run build
+          npm i -D playwright --no-save
+          npx playwright install --with-deps chromium
+      - name: Install Godot 4.7.2 (SHA512-verified, for godot projects)
+        if: hashFiles('project.godot') != ''
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt
+          grep "Godot_v4.7.2-stable_linux.x86_64.zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q Godot_v4.7.2-stable_linux.x86_64.zip
+          sudo mv Godot_v4.7.2-stable_linux.x86_64 /usr/local/bin/godot
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      - name: GDK gates
+        run: xvfb-run -a node gdk/packages/cli/dist/index.js gates . --compact

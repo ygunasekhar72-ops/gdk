@@ -193,6 +193,14 @@ async function runRenderSmokeGodot(rule: Rule, bin: string, root: string): Promi
   };
 }
 
+/** Diagnostic info for `gdk doctor`: the discovered binary and its version. */
+export function godotBinaryInfo(): { bin: string | null; version: string } {
+  const bin = findGodotBinary();
+  if (!bin) return { bin: null, version: '' };
+  const res = execFileSyncSafe(bin, ['--version']);
+  return { bin, version: res.stdout.trim() };
+}
+
 export const godotAdapter: EngineAdapter & {
   scaffoldProject: (destDir: string, spec: GameSpec) => { files: number };
   templateDir: () => string;
