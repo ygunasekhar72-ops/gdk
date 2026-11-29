@@ -23,6 +23,7 @@ var own_visual: MeshInstance3D
 var orbit_time: float = 0.0
 var bird_visual: MeshInstance3D
 var _visual_prev: Dictionary = {}
+var _session_had_peer := false
 
 
 func _process(delta: float) -> void:
@@ -54,7 +55,25 @@ func _ready() -> void:
 			print("GDK server listening on port %d" % PORT)
 		else:
 			push_error("GDK server failed to listen: %s" % err)
+			return
+		# Session-proof mode (NET.SESSION-PROOF): end the session when the last
+		# client leaves, or after a fixed fallback, and leave an evidence file.
+		if args.has("--session-seconds") or args.has("--session"):
+			var secs := 30
+			var si := args.find("--session-seconds")
+			if si >= 0 and si + 1 < args.size():
+				secs = int(args[si + 1])
+			multiplayer.peer_connected.connect(func(_id: int) -> void: _session_had_peer = true)
+			multiplayer.peer_disconnected.connect(func(_id: int) -> void: _end_session_if_empty())
+			var timer := Timer.new()
+			timer.wait_time = float(secs)
+			timer.one_shot = true
+			timer.timeout.connect(_end_session)
+			add_child(timer)
+			timer.start()
 		return
+	if args.has("--bot"):
+		client_net.bot = true
 	# client (or host-and-play): connect, then spawn visuals from snapshots
 	client_net.bind_sim(server_sim)
 	client_net.remote_positions.connect(_on_remote_positions)
@@ -82,6 +101,26 @@ func _on_connected() -> void:
 
 func _on_connect_failed() -> void:
 	push_error("GDK connection failed — is a server running on port %d?" % PORT)
+	if client_net.bot:
+		client_net.write_bot_result(false, "connect-failed")
+		get_tree().quit(1)
+
+
+func _end_session_if_empty() -> void:
+	# The gate client quit (disconnect propagates here) — end early so the
+	# proof gate does not wait out the full fallback timer.
+	if _session_had_peer and multiplayer.get_peers().size() == 0:
+		_end_session()
+
+
+func _end_session() -> void:
+	var dir := ProjectSettings.globalize_path("res://gate-reports/net-session")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(dir + "/server-result.txt", FileAccess.WRITE)
+	if f:
+		f.store_line("peers_seen=%s" % str(_session_had_peer))
+	print("GDK:NET-SERVER-OK peers_seen=%s" % str(_session_had_peer))
+	get_tree().quit(0)
 
 
 func _ensure_visual(pid: int) -> MeshInstance3D:

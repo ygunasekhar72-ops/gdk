@@ -28,6 +28,12 @@ var predicted := Vector3.ZERO
 var predicted_vel := Vector3.ZERO
 var snaps: Array = []
 var server_sim: Node
+# Bot mode (NET.SESSION-PROOF): headless client steers toward coins and
+# quits once the SERVER-AUTHORITATIVE score replicates into its snapshots.
+var bot := false
+var _bot_coins: Array = []
+var _bot_score := -1
+var _bot_ticks := 0
 
 
 func bind_sim(sim: Node) -> void:
@@ -40,8 +46,23 @@ func _physics_process(dt: float) -> void:
 	if not active or server_sim == null:
 		return
 	# 1) gather + send input (one per tick)
-	var raw := Input.get_vector("mv_left", "mv_right", "mv_forward", "mv_back")
-	var mv := SimMath.sanitize_input(raw)
+	var mv: Vector2
+	if bot:
+		mv = _bot_move()
+		_bot_ticks += 1
+		if _bot_score >= 1:
+			print("GDK:NET-CLIENT-PASS score=%d ticks=%d" % [_bot_score, _bot_ticks])
+			write_bot_result(true, "score-replicated")
+			get_tree().quit(0)
+			return
+		if _bot_ticks > 60 * 45:
+			print("GDK:NET-CLIENT-FAIL reason=no-replicated-score")
+			write_bot_result(false, "no-replicated-score")
+			get_tree().quit(1)
+			return
+	else:
+		var raw := Input.get_vector("mv_left", "mv_right", "mv_forward", "mv_back")
+		mv = SimMath.sanitize_input(raw)
 	seq += 1
 	if pending.size() < MAX_PENDING:
 		pending.append({"seq": seq, "mv": [mv.x, mv.y]})
@@ -55,13 +76,46 @@ func _physics_process(dt: float) -> void:
 	_emit_remotes()
 
 
+func write_bot_result(ok: bool, reason: String) -> void:
+	# Evidence for the session gate runner (it cannot see this process's stdout).
+	var dir := ProjectSettings.globalize_path("res://gate-reports/net-session")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(dir + "/client-result.txt", FileAccess.WRITE)
+	if f:
+		f.store_line("%s score=%d ticks=%d reason=%s" % ["PASS" if ok else "FAIL", _bot_score, _bot_ticks, reason])
+
+
+func _bot_move() -> Vector2:
+	# steer toward the nearest active coin; inputs only — the coin pickup is
+	# decided server-side (SEC.NEVER-TRUST-CLIENT)
+	var best := Vector2.ZERO
+	var best_d := INF
+	var predicted2 := Vector2(predicted.x, predicted.z)
+	for c in _bot_coins:
+		if int(c[2]) != 1:
+			continue
+		var d := Vector2(float(c[0]) - predicted2.x, float(c[1]) - predicted2.y).length()
+		if d < best_d:
+			best_d = d
+			best = Vector2(float(c[0]) - predicted2.x, float(c[1]) - predicted2.y)
+	if best_d <= 0.5 or best_d == INF:
+		return Vector2.ZERO
+	return best / best_d
+
+
 func _on_snapshot(snap: Dictionary) -> void:
 	snaps.append(snap)
 	if snaps.size() > SNAP_BUFFER:
 		snaps.pop_front()
 	_reconcile(snap)
-	coin_states.emit(snap.get("c", []))
+	var coins: Array = snap.get("c", [])
+	_bot_coins = coins
+	coin_states.emit(coins)
 	round_state.emit(String(snap.get("st", "?")))
+	if bot:
+		var p: Dictionary = snap.get("p", {})
+		if p.has(my_id):
+			_bot_score = int(p[my_id].get("score", 0))
 
 
 func _reconcile(snap: Dictionary) -> void:

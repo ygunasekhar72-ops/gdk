@@ -95,6 +95,24 @@ export const multiplayerRules: Rule[] = [
     },
   },
   {
+    id: 'NET.SESSION-PROOF',
+    pillar: 'multiplayer',
+    title: 'A real headless session is proven end-to-end',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'A live multiplayer session runs as a gate: the server and client(s) are separate OS processes over the real transport; a client bot connects, drives the game toward a goal, and the SERVER-AUTHORITATIVE result (score) replicates back into the client snapshot. Both sides write evidence files. Networking that only exists in code review is networking that does not work.',
+  },
+  {
+    id: 'NET.POSITION-AUTH',
+    pillar: 'multiplayer',
+    title: 'Client messages carry inputs, never state',
+    severity: 'major',
+    kind: 'runtime',
+    standard:
+      'Client input messages may only influence the world through the server integrating sanitized inputs. A forged position/velocity/score field in a client message is ignored — proven headlessly by injecting teleport values alongside legal inputs and asserting the authoritative state stayed inside the movement envelope.',
+  },
+  {
     id: 'NET.LAGCOMP',
     pillar: 'multiplayer',
     title: 'Lag compensation documented for hit-based games',

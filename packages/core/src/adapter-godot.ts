@@ -29,6 +29,7 @@ const RUNTIME_RULE_IDS = new Set([
   'NAT.MOTION-CONTINUITY',
   'NAT.THREAT-RESPONSE',
   'NAT.AMBIENT-LIFE',
+  'NET.POSITION-AUTH',
   'PEAK.STORM-TRUTHS',
   'QA.TESTS-PASS',
   'QA.PLAYTEST-SCRIPT',
@@ -65,6 +66,39 @@ function execFileSyncSafe(bin: string, args: string[]): { ok: boolean; stdout: s
     const err = e as { status?: number; stdout?: string; stderr?: string };
     return { ok: false, stdout: String(err.stdout ?? ''), stderr: String(err.stderr ?? '') };
   }
+}
+
+/**
+ * Godot live-session proof (NET.SESSION-PROOF): runs tests/gdk_net_session.gd
+ * headlessly — that script spawns a real dedicated server and a real bot
+ * client as separate OS processes over the real transport, waits for their
+ * evidence files, and prints GDK:NET-SESSION-PASS only when the client got a
+ * server-authoritative score replicated and the server actually hosted it.
+ */
+async function runNetSessionGate(rule: Rule, bin: string, root: string): Promise<RuleResult> {
+  const script = nodePath.join(root, 'tests', 'gdk_net_session.gd');
+  if (!fs.existsSync(script)) {
+    return skipResult(rule, 'tests/gdk_net_session.gd not found in project');
+  }
+  const run = await runHeadless(bin, nodePath.resolve(root), script, 120_000);
+  if (run.ok && /GDK:NET-SESSION-PASS/.test(run.stdout)) {
+    const evidence = run.stdout.split('\n').filter((l) => /GDK:(OK session|TEST session)/.test(l)).slice(0, 4);
+    return {
+      ruleId: rule.id,
+      status: 'pass',
+      severity: rule.severity,
+      evidence,
+      message: 'live session proof ok — dedicated server + bot client over the real transport',
+    };
+  }
+  const failLine = run.stdout.split('\n').find((l) => l.includes('GDK:FAIL session'));
+  return {
+    ruleId: rule.id,
+    status: 'fail',
+    severity: rule.severity,
+    evidence: failLine ? [failLine] : [run.stderr.slice(0, 400) || run.stdout.slice(0, 400)],
+    message: `live session proof failed (exit ${run.code})`,
+  };
 }
 
 /**
@@ -160,6 +194,10 @@ export const godotAdapter: EngineAdapter & {
     for (const r of rules) {
       if (r.id === 'GFX.RENDER-SMOKE') {
         results.push(await runRenderSmokeGodot(r, bin, root));
+        continue;
+      }
+      if (r.id === 'NET.SESSION-PROOF') {
+        results.push(await runNetSessionGate(r, bin, root));
         continue;
       }
       if (r.id === 'PEAK.PHASE-SWEEP') {
@@ -274,13 +312,13 @@ function findTestScript(root: string): string | null {
   return null;
 }
 
-function runHeadless(bin: string, projectRoot: string, testScriptRel: string): Promise<{ ok: boolean; code: number; stdout: string; stderr: string }> {
+function runHeadless(bin: string, projectRoot: string, testScriptRel: string, timeoutMs = 120_000): Promise<{ ok: boolean; code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     // Script path is passed as an argument (never interpolated into a shell string).
     execFile(
       bin,
       ['--headless', '--path', projectRoot, '--script', testScriptRel],
-      { timeout: 120_000, maxBuffer: 8 * 1024 * 1024, shell: false },
+      { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, shell: false },
       (err, stdout, stderr) => {
         const code = err && typeof (err as { code?: number }).code === 'number' ? (err as { code: number }).code : err ? 1 : 0;
         resolve({ ok: code === 0, code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
