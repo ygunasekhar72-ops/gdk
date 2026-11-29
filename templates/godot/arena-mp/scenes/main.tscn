@@ -27,6 +27,10 @@ environment = SubResource("Env_main")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.85, 0.4, 0)
 
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 30, 24)
+rotation = Vector3(-0.9, 0, 0)
+
 [node name="FloorMesh" type="MeshInstance3D" parent="."]
 mesh = SubResource("PlaneMesh_floor")
 surface_material_override/0 = SubResource("Mat_floor")

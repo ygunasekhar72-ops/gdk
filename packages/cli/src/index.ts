@@ -173,7 +173,9 @@ async function main(): Promise<void> {
         console.log(`GDK Rendercheck — ${nodePath.basename(root)} [${icon}]`);
         console.log(res.message);
         if (res.report) {
-          console.log(`  fps=${res.report.fps}  frameA=${res.report.frameABytes}B  frameB=${res.report.frameBBytes}B  motion=${res.report.framesIdentical ? 'FROZEN' : 'live'}`);
+          const chg = res.report.pixels.changedRatio !== null ? `${(res.report.pixels.changedRatio * 100).toFixed(1)}%` : 'n/a';
+          const lum = res.report.pixels.primary ? res.report.pixels.primary.luminanceMean : 'n/a';
+          console.log(`  fps=${res.report.fps} p95=${res.report.frameTiming.p95Ms}ms  frameA=${res.report.frameABytes}B  motion-changed=${chg}  lum=${lum}`);
           console.log(`  drawCalls=${res.report.drawCalls ?? 'n/a'}  triangles=${res.report.triangles ?? 'n/a'}  consoleErrors=${res.report.consoleErrors.length}`);
         }
         if (res.outDir) console.log(`  evidence: ${res.outDir}`);

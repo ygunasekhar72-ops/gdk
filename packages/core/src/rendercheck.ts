@@ -40,6 +40,12 @@ export interface RenderCheckOptions {
   minFrameBytes?: number;
   /** Extra directories to search when resolving playwright. */
   modulePaths?: string[];
+  /** Draw-call budget (hard fail when measured above it). Default: spec.graphics.maxDrawCalls ?? 300. */
+  maxDrawCalls?: number;
+  /** Triangle budget (hard fail when measured above it). Default: spec.graphics.maxTriangles ?? 1,000,000. */
+  maxTriangles?: number;
+  /** Hard fail when p95 frame time exceeds this many ms. Default 2000. */
+  maxP95FrameMs?: number;
   /** Process timeout. Default 120000. */
   timeoutMs?: number;
 }
@@ -47,14 +53,31 @@ export interface RenderCheckOptions {
 export interface RenderCheckReport {
   url: string;
   fps: number;
+  frameTiming: { samples: number; p50Ms: number; p95Ms: number; maxMs: number };
   frameABytes: number;
   frameBBytes: number;
-  framesIdentical: boolean;
+  pixels: {
+    primary: FrameAnalysis | null;
+    small: FrameAnalysis | null;
+    changedRatio: number | null;
+    decodeError: string | null;
+  };
   drawCalls: number | null;
   triangles: number | null;
+  geometries: number | null;
+  textures: number | null;
   consoleErrors: string[];
-  thresholds: { minFps: number; minFrameBytes: number };
+  thresholds: Record<string, unknown>;
   screenshots: string[];
+}
+
+export interface FrameAnalysis {
+  width: number;
+  height: number;
+  luminanceMean: number;
+  dominantColorRatio: number;
+  distinctColors: number;
+  regionStdDev: number[];
 }
 
 export interface RenderCheckResult {
@@ -111,13 +134,18 @@ function startStaticServer(dir: string): Promise<{ port: number; close: () => vo
 }
 
 function smokeScriptPath(): string {
+  return findCoreScript('render-smoke.cjs');
+}
+
+/** Locate a helper script shipped in packages/core/scripts (climb-safe). */
+export function findCoreScript(name: string): string {
   let dir = nodePath.dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 8; i++) {
-    const candidate = nodePath.join(dir, 'scripts', 'render-smoke.cjs');
+    const candidate = nodePath.join(dir, 'scripts', name);
     if (fs.existsSync(candidate)) return candidate;
     dir = nodePath.dirname(dir);
   }
-  throw new Error('render-smoke.cjs not found relative to the installed core package');
+  throw new Error(`${name} not found relative to the installed core package`);
 }
 
 /** Probe whether playwright resolves from the given candidate dirs (plus env). */
@@ -160,17 +188,25 @@ export async function runRenderCheck(root: string, opts: RenderCheckOptions = {}
     return { status: 'skipped', message: `project directory not found: ${absRoot}`, report: null, outDir: null };
   }
 
-  // spec target FPS is advisory context in the message (software GL is not GPU truth)
+  // spec target FPS is advisory context; declared budgets are enforced
   let targetNote = '';
+  let specBudgets: { maxDrawCalls?: number; maxTriangles?: number } = {};
   const specPath = nodePath.join(absRoot, SPEC_FILENAME);
   if (fs.existsSync(specPath)) {
     try {
       const spec = loadSpec(specPath);
       if (spec.graphics?.targetFps) targetNote = ` (spec target ${spec.graphics.targetFps} fps — advisory; measured under software GL)`;
+      specBudgets = {
+        maxDrawCalls: spec.graphics?.maxDrawCalls,
+        maxTriangles: spec.graphics?.maxTriangles,
+      };
     } catch {
       // invalid spec is QA.SPEC-COMPLETE's problem, not the render gate's
     }
   }
+  const budgetDrawCalls = opts.maxDrawCalls ?? specBudgets.maxDrawCalls ?? 300;
+  const budgetTriangles = opts.maxTriangles ?? specBudgets.maxTriangles ?? 1_000_000;
+  const budgetP95Ms = opts.maxP95FrameMs ?? 2000;
 
   const outDir = nodePath.resolve(opts.outDir ?? nodePath.join(absRoot, 'gate-reports', 'rendercheck'));
   const modulePaths = [...(opts.modulePaths?.map((p) => nodePath.resolve(p)) ?? []), ...defaultModulePaths(absRoot)];
@@ -213,6 +249,9 @@ export async function runRenderCheck(root: string, opts: RenderCheckOptions = {}
       String(opts.minFps ?? 2),
       String(opts.minFrameBytes ?? 40000),
       JSON.stringify(modulePaths),
+      String(budgetDrawCalls),
+      String(budgetTriangles),
+      String(budgetP95Ms),
     ];
     const run = await new Promise<{ ok: boolean; code: number; stdout: string; stderr: string }>((resolve) => {
       execFile(process.execPath, args, { timeout: opts.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024, shell: false }, (err, stdout, stderr) => {

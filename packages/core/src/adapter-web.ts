@@ -238,8 +238,9 @@ async function runRenderSmokeRule(root: string, rule: Rule): Promise<RuleResult>
   const rep = res.report;
   const evidence: string[] = [];
   if (rep) {
-    evidence.push(`fps=${rep.fps}`, `frameA=${rep.frameABytes}B frameB=${rep.frameBBytes}B motion=${rep.framesIdentical ? 'FROZEN' : 'live'}`);
-    evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'}`);
+    const chg = rep.pixels.changedRatio !== null ? `${(rep.pixels.changedRatio * 100).toFixed(1)}%` : 'n/a';
+    evidence.push(`fps=${rep.fps} p95=${rep.frameTiming.p95Ms}ms`, `frameA=${rep.frameABytes}B motion-changed=${chg}`);
+    evidence.push(`drawCalls=${rep.drawCalls ?? 'n/a'} triangles=${rep.triangles ?? 'n/a'} lum=${rep.pixels.primary ? rep.pixels.primary.luminanceMean : 'n/a'}`);
     if (rep.consoleErrors.length > 0) evidence.push(...rep.consoleErrors.slice(0, 3));
   }
   return {

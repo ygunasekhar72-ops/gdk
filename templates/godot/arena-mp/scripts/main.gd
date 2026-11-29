@@ -20,6 +20,17 @@ const PORT := 7777
 var visuals: Dictionary = {}
 var coin_nodes: Array = []
 var own_visual: MeshInstance3D
+var orbit_time: float = 0.0
+
+
+func _process(delta: float) -> void:
+	# Slow showcase orbit: the render proof needs live motion even with no
+	# player input. Rendering-only — never touches sim/net state.
+	orbit_time += delta
+	var cam := get_node_or_null("Camera") as Camera3D
+	if cam:
+		cam.position = Vector3(sin(orbit_time * 0.4) * 26.0, 30.0, cos(orbit_time * 0.4) * 26.0)
+		cam.look_at(Vector3.ZERO)
 
 
 func _ready() -> void:

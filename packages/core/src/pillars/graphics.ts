@@ -66,7 +66,7 @@ export const graphicsRules: Rule[] = [
     severity: 'major',
     kind: 'runtime',
     standard:
-      'A headless browser run renders real frames of the built game: screenshot not blank, motion between frames, zero console or page errors, and FPS not catastrophic under software GL (floor 2 fps; FPS-vs-spec-target is recorded as evidence for hardware review, never invented). Draw calls and two evidence screenshots are kept in gate-reports/rendercheck/. A game nobody has watched render is not shipped.',
+      'The built game survives a headless render proof with pixel truth: the frame decodes and is non-degenerate (not one flat color, luminance inside [8,250]), the CENTER of the view changes between frames (a live HUD over a dead renderer is not motion), a second resolution renders too, there are zero console/page errors, p95 frame time has no multi-second stalls, FPS stays above the catastrophic floor (2 fps under software GL; FPS-vs-target recorded as advisory evidence), and measured draw calls/triangles stay inside the spec budgets (defaults 300 calls / 1M triangles). Evidence screenshots + rendercheck.json are kept in gate-reports/rendercheck/. Web adapter: real browser run. Godot adapter: Movie Maker offscreen frame capture (brief window flash possible). A game nobody has watched render is not shipped.',
   },
   {
     id: 'GFX.ASSET-BUDGET',
@@ -75,7 +75,7 @@ export const graphicsRules: Rule[] = [
     severity: 'major',
     kind: 'policy',
     standard:
-      'Per-asset budgets are declared in the spec (GDK defaults: texture ≤ 2048², single mesh ≤ 100k tris, scene draw calls ≤ 300, VRAM per scene ≤ 512 MB). Imported assets over budget are blockers; the adapter gate verifies resource sizes.',
+      'Per-asset budgets are declared in the spec (GDK defaults: texture ≤ 2048², single mesh ≤ 100k tris, VRAM per scene ≤ 512 MB) and runtime budgets are enforced: spec.graphics.maxDrawCalls / maxTriangles (defaults 300 / 1,000,000) are hard-checked by GFX.RENDER-SMOKE against the live renderer stats.',
   },
   {
     id: 'GFX.LOD-DRAWCALL',

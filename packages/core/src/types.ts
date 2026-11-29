@@ -115,6 +115,9 @@ export interface GameSpec {
   graphics: {
     targetFps: number;
     qualityPreset?: 'low' | 'medium' | 'high';
+    /** Render-proof budgets; GFX.RENDER-SMOKE hard-fails when measured above them. */
+    maxDrawCalls?: number;
+    maxTriangles?: number;
   };
   security: {
     dedicatedServer?: boolean;

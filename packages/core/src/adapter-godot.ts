@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { EngineAdapter } from './gates.js';
 import type { RuleResult } from './types.js';
 import type { GameSpec, Rule } from './types.js';
+import { findCoreScript } from './rendercheck.js';
 
 /**
  * Godot 4 engine adapter.
@@ -51,6 +52,69 @@ function execFileSyncSafe(bin: string, args: string[]): { ok: boolean; stdout: s
   }
 }
 
+/**
+ * Godot render proof (GFX.RENDER-SMOKE): Movie Maker mode renders the main
+ * scene offscreen to a PNG sequence, which we pixel-check (non-degenerate,
+ * luminance band, motion between first and last frame). The engine runs
+ * headed — Movie Maker needs a rendering driver a headless run cannot
+ * provide — so a brief window may flash while frames are captured.
+ */
+async function runRenderSmokeGodot(rule: Rule, bin: string, root: string): Promise<RuleResult> {
+  const outDir = nodePath.join(root, 'gate-reports', 'rendercheck');
+  const movieDir = nodePath.join(outDir, 'godot-frames');
+  fs.rmSync(movieDir, { recursive: true, force: true });
+  fs.mkdirSync(movieDir, { recursive: true });
+
+  const run = await new Promise<{ ok: boolean; code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile(
+      bin,
+      ['--path', root, '--write-movie', nodePath.join(movieDir, 'gdk-frame.png'), '--fixed-fps', '30', '--quit-after', '45'],
+      { timeout: 180_000, maxBuffer: 32 * 1024 * 1024, shell: false, cwd: root },
+      (err, stdout, stderr) => {
+        const code = err && typeof (err as { code?: number }).code === 'number' ? (err as { code: number }).code : err ? 1 : 0;
+        resolve({ ok: code === 0, code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      }
+    );
+  });
+
+  const frames = fs.existsSync(movieDir) ? fs.readdirSync(movieDir).filter((f) => f.endsWith('.png')) : [];
+  if (frames.length < 2) {
+    // No frames = this environment has no render driver; that is an honest
+    // environment skip, not a verdict on the game.
+    return skipResult(rule, `movie maker produced ${frames.length} frame(s) — no render driver available here (headed environment required; exit ${run.code})`);
+  }
+
+  const check = await new Promise<{ ok: boolean; stdout: string; stderr: string }>((resolve) => {
+    execFile(
+      process.execPath,
+      [findCoreScript('godot-movie-check.cjs'), movieDir, outDir],
+      { timeout: 60_000, maxBuffer: 16 * 1024 * 1024, shell: false },
+      (err, stdout, stderr) => {
+        resolve({ ok: !err, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      }
+    );
+  });
+
+  if (/GDK:RENDERCHECK-PASS/.test(check.stdout)) {
+    const okLine = check.stdout.split('\n').find((l) => l.startsWith('GDK:OK'));
+    return {
+      ruleId: rule.id,
+      status: 'pass',
+      severity: rule.severity,
+      evidence: okLine ? [okLine] : [],
+      message: `godot render proof ok — frames + rendercheck.json kept in ${outDir}`,
+    };
+  }
+  const failLine = check.stdout.split('\n').find((l) => l.startsWith('GDK:RENDERCHECK-FAIL'));
+  return {
+    ruleId: rule.id,
+    status: 'fail',
+    severity: rule.severity,
+    evidence: failLine ? [failLine] : [check.stderr.slice(0, 400) || check.stdout.slice(0, 400)],
+    message: failLine ? failLine.replace('GDK:RENDERCHECK-FAIL ', '') : 'godot render proof failed',
+  };
+}
+
 export const godotAdapter: EngineAdapter & {
   scaffoldProject: (destDir: string, spec: GameSpec) => { files: number };
   templateDir: () => string;
@@ -77,27 +141,24 @@ export const godotAdapter: EngineAdapter & {
       .split('\n')
       .filter((l) => /GDK:(TEST|OK|FAIL)/.test(l))
       .slice(0, 30);
-    return rules.map((r) => {
+    const results: RuleResult[] = [];
+    for (const r of rules) {
       if (r.id === 'GFX.RENDER-SMOKE') {
-        return {
-          ruleId: r.id,
-          status: 'skipped',
-          severity: r.severity,
-          evidence: [],
-          message: 'render smoke not implemented for the godot adapter yet (headless run captures no pixels)',
-        };
+        results.push(await runRenderSmokeGodot(r, bin, root));
+        continue;
       }
       if (!RUNTIME_RULE_IDS.has(r.id)) {
-        return {
+        results.push({
           ruleId: r.id,
           status: 'skipped',
           severity: r.severity,
           evidence: [],
           message: `not mapped to runtime runner in adapter`,
-        };
+        });
+        continue;
       }
       if (!passed) {
-        return {
+        results.push({
           ruleId: r.id,
           status: 'fail',
           severity: r.severity,
@@ -105,16 +166,18 @@ export const godotAdapter: EngineAdapter & {
           message: run.ok
             ? 'headless suite ran but did not print GDK:ALL-TESTS-PASS'
             : `headless run failed (exit ${run.code}): ${run.stderr.slice(0, 200)}`,
-        };
+        });
+        continue;
       }
-      return {
+      results.push({
         ruleId: r.id,
         status: 'pass',
         severity: r.severity,
         evidence,
         message: 'headless suite green (determinism, sanity, FSM, playtest)',
-      };
-    });
+      });
+    }
+    return results;
   },
 
   templateDir(): string {

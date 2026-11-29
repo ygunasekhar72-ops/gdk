@@ -30,7 +30,10 @@ export const logicRules: Rule[] = [
     standard:
       'Sim logic (rules, scoring, progression) is pure/data-driven and never reads render-side nodes (Camera, CanvasItem, visual effects). Rendering reads sim state and draws. This keeps the sim headless-testable and portable (the server runs it without a viewport).',
     check: {
-      scope: ['**/*.gd'],
+      // Scope = the sim/authority layers (mirror of the web override's
+      // src/sim + src/game). View-layer scripts (main, visuals) legitimately
+      // own the camera; the standard forbids render access FROM the sim.
+      scope: ['scripts/sim/**', 'scripts/game/**', 'scripts/net/**'],
       forbid: [
         {
           rx: /get_viewport\(\)\.get_camera/,

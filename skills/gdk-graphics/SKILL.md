@@ -36,21 +36,33 @@ Quality is a budget: the target FPS from the spec is a floor, not a wish.
 
 ## Render proof (GFX.RENDER-SMOKE)
 
-Before any build ships, the game must survive the headless render proof:
+Before any build ships, the game must survive the headless render proof —
+pixel truth, not heuristics:
 
 - `gdk rendercheck <projectDir>` (or `gdk gates`, which runs it as
-  GFX.RENDER-SMOKE for web projects) serves the build, renders real frames in
-  headless Chromium, and hard-fails on: blank/uniform frame, frozen render
-  (identical frames across a motion window), console/page errors, or
-  catastrophic FPS (floor 2 fps under software GL).
+  GFX.RENDER-SMOKE) hard-fails on: degenerate pixels (one flat color ≥ 99.5%
+  of the frame, luminance outside [8,250]), a frozen CENTER crop between
+  frames (a live HUD over a dead renderer is not motion), console/page
+  errors, p95 frame-time stalls > 2000 ms, catastrophic FPS (floor 2 fps
+  under software GL), or draw calls / triangles over the spec budgets
+  (`spec.graphics.maxDrawCalls` / `maxTriangles`, defaults 300 / 1M).
+- It renders at two resolutions (1280x720 + 800x500) — hardcoded viewport
+  sizing fails here.
 - Evidence is kept: `gate-reports/rendercheck/render-a.png`, `render-b.png`,
-  `rendercheck.json` (fps, draw calls, triangles, thresholds, errors).
-- Web projects expose renderer stats for the report:
-  `window.__gdk.renderer.info` (e.g. `{ renderer: { info: renderer.info } }`).
-- If playwright is not resolvable the gate reports an honest SKIP — install it
-  (`npm i -D playwright && npx playwright install chromium`) or pass
-  `--module-path <dir>` / set `GDK_MODULE_PATHS` to enable the gate. A skip is
-  not a pass; do not claim visual quality without evidence screenshots.
+  `render-small.png`, `rendercheck.json` (fps, p50/p95 frame times, pixel
+  analysis, draw calls, triangles, thresholds, errors).
+- Web: the game must expose `window.__gdk.renderer.info` (e.g.
+  `{ renderer: { info: renderer.info } }`) so budgets can be measured.
+- Web builds need idle aliveness (camera breathing, animated markers) — a
+  still scene under a still camera fails the center-crop motion check.
+- Godot: the adapter captures Movie Maker frames offscreen
+  (`--write-movie`, brief window flash possible) and pixel-checks them; a
+  scene without a Camera3D renders one flat color and fails loudly (this
+  caught the arena template rendering pure gray).
+- If playwright is not resolvable the web gate reports an honest SKIP —
+  install it (`npm i -D playwright && npx playwright install chromium`) or
+  pass `--module-path <dir>` / set `GDK_MODULE_PATHS`. A skip is not a pass;
+  do not claim visual quality without evidence screenshots.
 - Look at the kept screenshots yourself before declaring the phase done —
   the machine checks catch breakage, eyes catch ugliness.
 
