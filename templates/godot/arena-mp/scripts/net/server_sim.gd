@@ -22,6 +22,11 @@ const COIN_RESPAWN_TICKS := 600
 const PICKUP_RADIUS_M := 1.2
 const INPUTS_PER_TICK_PER_PEER := 2
 const RATE_LIMIT_KICK_STRIKES := 120
+const BIRD_SPEED_MPS := 3.0
+const BIRD_FLEE_SPEED_MPS := 6.0
+const BIRD_TURN_RATE_RPS := 2.5
+const BIRD_FLEE_RADIUS_M := 5.0
+const BIRD_ALTITUDE := 2.5
 
 const LAYOUT_SEED := 1337
 const PORT := 7777
@@ -32,6 +37,9 @@ var players: Dictionary = {}       # peer_id -> {pos, vel, score, last_seq}
 var _pending_inputs: Dictionary = {}  # peer_id -> Array[Dictionary]
 var _rate_limit: Dictionary = {}   # peer_id -> {tokens: int, strikes: int}
 var coins: Array = []              # [{pos: Vector3, respawn_at: int}]
+# Ambient wanderer (NAT.*): neutral, flies above play, never touches
+# gameplay state — pure proof that the world is alive without the player.
+var bird := {"pos": Vector3(0, BIRD_ALTITUDE, 0), "heading": 0.0, "speed": BIRD_SPEED_MPS, "target": Vector3(10, BIRD_ALTITUDE, 10)}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -59,6 +67,10 @@ func setup() -> void:
 	coins.clear()
 	for p in SimMath.coin_layout(COIN_COUNT, LAYOUT_SEED, SimMath.ARENA_HALF):
 		coins.append({"pos": p, "respawn_at": 0})
+	bird["pos"] = Vector3(0, BIRD_ALTITUDE, 0)
+	bird["heading"] = 0.0
+	bird["speed"] = BIRD_SPEED_MPS
+	bird["target"] = _new_bird_target()
 	# A hosted/dedicated server starts the round immediately (LOBBY -> PLAYING
 	# is the only legal exit from LOBBY); round_end -> PLAYING reuses the FSM.
 	fsm.transition_to(GdkGameState.GameState.PLAYING, 0)
@@ -134,10 +146,57 @@ func sim_tick(dt: float) -> void:
 		fsm.reset_round()
 		for pid in players.keys():
 			players[pid]["score"] = 0
+	# ambient life (NAT.*): the bird wanders/flees; no gameplay impact
+	_step_bird(dt)
 	# broadcast snapshot to connected peers
 	var mp := multiplayer
 	if mp != null and mp.get_peers().size() > 0:
 		receive_snapshot.rpc(_snapshot())
+
+
+func _new_bird_target() -> Vector3:
+	var m := SimMath.ARENA_HALF - 2.0
+	return Vector3(_rng.randf_range(-m, m), BIRD_ALTITUDE, _rng.randf_range(-m, m))
+
+
+func _step_bird(dt: float) -> void:
+	# NAT.MOTION-CONTINUITY / NAT.THREAT-RESPONSE / NAT.AMBIENT-LIFE:
+	# rate-limited steering, acceleration-limited speed, flee players nearby,
+	# wander to seeded road-... arena waypoints. Deterministic via _rng.
+	var bp: Vector3 = bird["pos"]
+	var bh: float = bird["heading"]
+	var bspeed: float = bird["speed"]
+	var threat: Vector3 = Vector3.ZERO
+	var threat_d := INF
+	for pid in players.keys():
+		var p: Vector3 = players[pid]["pos"]
+		var d2 := Vector2(p.x - bp.x, p.z - bp.z).length()
+		if d2 < BIRD_FLEE_RADIUS_M and d2 < threat_d:
+			threat_d = d2
+			threat = p
+	var desired := bh
+	var want_speed := BIRD_SPEED_MPS
+	if threat_d < BIRD_FLEE_RADIUS_M:
+		desired = atan2(bp.z - threat.z, bp.x - threat.x)
+		want_speed = BIRD_FLEE_SPEED_MPS
+	else:
+		var tgt: Vector3 = bird["target"]
+		if Vector2(tgt.x - bp.x, tgt.z - bp.z).length() < 2.0:
+			bird["target"] = _new_bird_target()
+		else:
+			desired = atan2(tgt.z - bp.z, tgt.x - bp.x)
+	var diff := wrapf(desired - bh, -PI, PI)
+	var max_turn := BIRD_TURN_RATE_RPS * dt
+	bh += clampf(diff, -max_turn, max_turn)
+	var accel := 4.0 * dt
+	bspeed += clampf(want_speed - bspeed, -accel, accel)
+	bp.x += cos(bh) * bspeed * dt
+	bp.z += sin(bh) * bspeed * dt
+	bp.x = clampf(bp.x, -SimMath.ARENA_HALF, SimMath.ARENA_HALF)
+	bp.z = clampf(bp.z, -SimMath.ARENA_HALF, SimMath.ARENA_HALF)
+	bird["pos"] = bp
+	bird["heading"] = bh
+	bird["speed"] = bspeed
 
 
 func _reset_scores() -> void:
@@ -235,3 +294,7 @@ func set_layout_seed(seed_v: int) -> void:
 	coins.clear()
 	for p in SimMath.coin_layout(COIN_COUNT, seed_v, SimMath.ARENA_HALF):
 		coins.append({"pos": p, "respawn_at": 0})
+	bird["pos"] = Vector3(0, BIRD_ALTITUDE, 0)
+	bird["heading"] = 0.0
+	bird["speed"] = BIRD_SPEED_MPS
+	bird["target"] = _new_bird_target()

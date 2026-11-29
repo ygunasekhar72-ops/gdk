@@ -21,6 +21,8 @@ var visuals: Dictionary = {}
 var coin_nodes: Array = []
 var own_visual: MeshInstance3D
 var orbit_time: float = 0.0
+var bird_visual: MeshInstance3D
+var _visual_prev: Dictionary = {}
 
 
 func _process(delta: float) -> void:
@@ -31,6 +33,16 @@ func _process(delta: float) -> void:
 	if cam:
 		cam.position = Vector3(sin(orbit_time * 0.4) * 26.0, 30.0, cos(orbit_time * 0.4) * 26.0)
 		cam.look_at(Vector3.ZERO)
+	# ambient life visuals: bird follows the sim bird, coins gently bob
+	var sim := server_sim as Node
+	if bird_visual and "bird" in sim:
+		var b: Dictionary = sim.bird
+		var bp: Vector3 = b["pos"]
+		bird_visual.position = bp
+		bird_visual.rotation.y = -float(b["heading"])
+	var t := Time.get_ticks_msec() / 1000.0
+	for cn in coin_nodes:
+		(cn as MeshInstance3D).position.y = 0.6 + sin(t * 2.0) * 0.08
 
 
 func _ready() -> void:
@@ -92,13 +104,30 @@ func _on_roster(ids: Array) -> void:
 func _on_remote_positions(positions: Dictionary) -> void:
 	for pid in positions.keys():
 		var v := _ensure_visual(int(pid))
+		_face_movement(v, positions[pid])
 		v.global_position = positions[pid]
 
 
 func _on_own_state(pos: Vector3) -> void:
 	if own_visual == null:
 		own_visual = _ensure_visual(client_net.my_id)
+	_face_movement(own_visual, pos)
 	own_visual.global_position = pos
+
+
+func _face_movement(v: MeshInstance3D, pos: Vector3) -> void:
+	# NAT.MOTION-CONTINUITY (visual side): characters face where they go,
+	# turning rate-limited instead of snapping. Render-only.
+	var key := str(v.get_instance_id())
+	if not _visual_prev.has(key):
+		_visual_prev[key] = pos
+		return
+	var prev: Vector3 = _visual_prev[key]
+	var delta := Vector2(pos.x - prev.x, pos.z - prev.z)
+	if delta.length() > 0.05:
+		var target_yaw := atan2(-delta.y, delta.x)
+		v.rotation.y = lerp_angle(v.rotation.y, target_yaw, 0.2)
+	_visual_prev[key] = pos
 
 
 func _on_coin_states(states: Array) -> void:
@@ -130,3 +159,13 @@ func _build_coin_visuals() -> void:
 		n.global_position = Vector3(p.x, 0.6, p.z)
 		coins_root.add_child(n)
 		coin_nodes.append(n)
+	# ambient bird visual (NAT.*): reads server_sim.bird every frame
+	bird_visual = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.45, 0.22, 0.75)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.85, 0.72, 0.3)
+	bm.material = bmat
+	bird_visual.mesh = bm
+	bird_visual.position.y = 2.5
+	add_child(bird_visual)

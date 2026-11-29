@@ -29,10 +29,10 @@ const ROLES: RoleDef[] = [
   {
     agent: 'gdk-physics',
     role: 'Sim & maths specialist',
-    goal: 'Build the deterministic shared sim (tick loop, integration, clamped inputs) as pure data logic; write the determinism and sanity tests.',
+    goal: 'Build the deterministic shared sim (tick loop, integration, clamped inputs) as pure data logic; write the determinism, sanity, and naturalism tests.',
     skills: ['gdk/gdk-physics'],
-    pillarRules: ['PHY.FIXED-TIMESTEP', 'PHY.DETERMINISM', 'PHY.SANITY-SIM', 'PHY.UNIT-CONSIST'],
-    deliverables: ['shared sim module (GDK:AUTHORITATIVE)', 'tests/sim determinism + sanity'],
+    pillarRules: ['PHY.FIXED-TIMESTEP', 'PHY.DETERMINISM', 'PHY.SANITY-SIM', 'PHY.UNIT-CONSIST', 'MATH.RNG-SEEDED', 'MATH.DRAW-BOUNDS', 'MATH.GEOMETRY-TRUTH', 'MATH.ANGLE-TRUTH', 'NAT.MOTION-CONTINUITY', 'NAT.THREAT-RESPONSE', 'NAT.AMBIENT-LIFE'],
+    deliverables: ['shared sim module (GDK:AUTHORITATIVE)', 'tests: determinism, sanity, truths, naturalism'],
     when: (s) => s.physics.needs || s.multiplayer.enabled,
   },
   {
@@ -56,10 +56,10 @@ const ROLES: RoleDef[] = [
   {
     agent: 'gdk-graphics',
     role: 'Visuals specialist',
-    goal: 'Deliver the best-looking frame that fits the FPS budget: declared renderer/quality config, budgeted assets, instancing discipline.',
+    goal: 'Deliver the best-looking frame that fits the FPS budget: declared renderer/quality config, budgeted assets, instancing discipline, living world (day cycle, ambient animation).',
     skills: ['gdk/gdk-graphics'],
-    pillarRules: ['GFX.FPS-BUDGET', 'GFX.RENDER-SCALE', 'GFX.ASSET-BUDGET', 'GFX.LOD-DRAWCALL'],
-    deliverables: ['rendering config', 'scenes/materials within budget'],
+    pillarRules: ['GFX.FPS-BUDGET', 'GFX.RENDER-SCALE', 'GFX.RENDERER-QUALITY', 'GFX.RENDER-SMOKE', 'GFX.ASSET-BUDGET', 'GFX.LOD-DRAWCALL', 'NAT.DAY-CYCLE'],
+    deliverables: ['rendering config', 'scenes/materials within budget', 'day cycle + ambient visuals'],
     when: () => true,
   },
   {
@@ -120,9 +120,9 @@ export function planTeam(spec: GameSpec): TeamPlan {
     },
     {
       name: '4 · graphics',
-      goal: 'Look and feel within the FPS/asset budget; quality config explicit.',
-      agents: ['gdk-graphics'],
-      exitGates: gateIds('graphics').filter((id) => id !== 'GFX.LOD-DRAWCALL'),
+      goal: 'Look and feel within the FPS/asset budget; quality config explicit; the world visibly alive.',
+      agents: ['gdk-graphics', 'gdk-physics'],
+      exitGates: [...gateIds('graphics').filter((id) => id !== 'GFX.LOD-DRAWCALL'), ...gateIds('naturalism')],
     },
     {
       name: '5 · hardening',

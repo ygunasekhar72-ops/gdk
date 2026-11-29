@@ -30,13 +30,14 @@ evidence — including a headless render proof that keeps screenshots —
 | Pillar | Core law | Example rules |
 |---|---|---|
 | Multiplayer | The server is the only authority; clients are microphones and screens | `NET.SRV-AUTH`, `NET.TICK-FIXED`, `NET.INPUT-VALIDATE`, `NET.SNAPSHOT-INTERP`, `NET.PREDICT-RECONCILE` |
-| Physics/Maths | Same inputs + same seed ⇒ same world, proven by headless test | `PHY.FIXED-TIMESTEP`, `PHY.DETERMINISM`, `PHY.SANITY-SIM` |
+| Physics/Maths | Same inputs + same seed ⇒ same world, proven by headless test | `PHY.FIXED-TIMESTEP`, `PHY.DETERMINISM`, `PHY.SANITY-SIM`, `MATH.GEOMETRY-TRUTH` |
+| Naturalism | The world is alive and behaves naturally — nothing teleports, snaps, or clips | `NAT.MOTION-CONTINUITY`, `NAT.THREAT-RESPONSE`, `NAT.AMBIENT-LIFE`, `NAT.DAY-CYCLE` |
 | Logic | Game flow is an explicit FSM; sim and render are separate layers | `LOG.FSM`, `LOG.SIM-RENDER-SEPARATION`, `LOG.EVENTS-DETERMINISTIC` |
 | Security | Every client is hostile and colluding with every other client | `SEC.NEVER-TRUST-CLIENT`, `SEC.SECRETS-SCAN`, `SEC.RATE-LIMIT` |
 | Graphics | Hit the FPS target with the best-looking frame that fits — and prove the frame exists | `GFX.FPS-BUDGET`, `GFX.RENDER-SCALE`, `GFX.RENDERER-QUALITY`, `GFX.RENDER-SMOKE`, `GFX.ASSET-BUDGET` |
 | QA | No green report, no build | `QA.TESTS-PASS`, `QA.PLAYTEST-SCRIPT`, `QA.SPEC-COMPLETE` |
 
-Full catalog: `gdk standards all` (37 rules).
+Full catalog: `gdk standards all` (41 rules).
 
 ## The three doors
 

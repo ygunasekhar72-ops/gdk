@@ -2,10 +2,12 @@
  * GDK core types — shared by the planner, gate runner, CLI and MCP server.
  */
 
-/** The six GDK pillars. QA is cross-cutting but treated as a first-class pillar. */
+/** The GDK pillars. QA is cross-cutting but treated as a first-class pillar;
+ *  naturalism is the world-feels-alive layer (Phase 04 of the roadmap). */
 export type PillarId =
   | 'graphics'
   | 'physics'
+  | 'naturalism'
   | 'logic'
   | 'multiplayer'
   | 'security'
