@@ -8,6 +8,8 @@ import {
   runRenderCheck,
   runSelfcheck,
   compactGateJson,
+  launchBlock,
+  repairMissions,
   godotAdapter,
   adapterForProject,
   ALL_RULES,
@@ -26,7 +28,9 @@ function usage(): string {
 USAGE
   gdk new <name> [--dir <path>]          Scaffold a Godot multiplayer arena project from the GDK template
   gdk plan [--spec <file|'-'>]           Print the agent team plan (phases + roster) for a spec
-  gdk agents [--spec <file|'-'>]         Print the specialist agent roster + missions
+  gdk launch <spec> [--phase n|name]     Ready-to-spawn mission blocks for one phase's agents
+                                         [--dir <projectDir>]
+  gdk repair <projectDir>                Failed gates → per-owner repair missions (exit 1 if failing)
   gdk gates <projectDir> [--json]        Run all GDK quality gates against a project
                                          [--compact] token-lean output for agent loops
   gdk rendercheck <projectDir> [--json]  Headless render proof (GFX.RENDER-SMOKE): screenshots,
@@ -223,6 +227,62 @@ async function main(): Promise<void> {
         if (res.outDir) console.log(`  evidence: ${res.outDir}`);
       }
       process.exit(res.status === 'fail' ? 1 : 0);
+    }
+
+    if (cmd === 'launch') {
+      const positional = args[1];
+      const spec = positional && !positional.startsWith('--') ? loadSpec(positional) : readSpecArg(args);
+      const plan = planTeam(spec);
+      const projectDir = argValue(args, '--dir') ?? `./${spec.name}`;
+      const phaseArg = argValue(args, '--phase');
+      const phase = phaseArg
+        ? plan.phases.find((p) => p.name.toLowerCase().includes(phaseArg.toLowerCase()) || plan.phases.indexOf(p).toString() === phaseArg)
+        : plan.phases[0];
+      if (!phase) {
+        console.error(`unknown phase: ${phaseArg} (phases: ${plan.phases.map((p, i) => `${i}=${p.name}`).join(', ')})`);
+        process.exit(2);
+      }
+      const roster = new Map(plan.roster.map((a) => [a.agent, a]));
+      console.log(`# Launch blocks — phase "${phase.name}" (${phase.agents.join(', ')})`);
+      for (const agentName of phase.agents) {
+        const a = roster.get(agentName);
+        if (!a) continue;
+        const block = launchBlock({
+          agent: a.agent,
+          role: a.role,
+          goal: a.goal,
+          skills: a.skills,
+          ownsRules: a.ownsRules,
+          deliverables: a.deliverables,
+          exitGates: phase.exitGates,
+          projectDir,
+        });
+        console.log('');
+        console.log(block.mission);
+      }
+      process.exit(0);
+    }
+
+    if (cmd === 'repair') {
+      const dir = args[1];
+      if (!dir) {
+        console.error('usage: gdk repair <projectDir>');
+        process.exit(2);
+      }
+      const resolved = nodePath.resolve(dir);
+      const { adapter } = adapterForProject(resolved);
+      const report = await runGates(resolved, adapter);
+      if (report.passed) {
+        console.log(`Nothing to repair — ${report.results.length} rules green or honestly skipped. (${resolved})`);
+        process.exit(0);
+      }
+      const missions = repairMissions(report, resolved);
+      console.log(`# Repair missions — ${report.results.filter((r) => r.status === 'fail').length} failing rules across ${missions.length} owner(s)`);
+      for (const m of missions) {
+        console.log('');
+        console.log(m.mission);
+      }
+      process.exit(1);
     }
 
     if (cmd === 'selfcheck') {

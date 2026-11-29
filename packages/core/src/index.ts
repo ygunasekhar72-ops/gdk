@@ -8,3 +8,4 @@ export * from './adapter-godot.js';
 export * from './adapter-web.js';
 export * from './rendercheck.js';
 export * from './selfcheck.js';
+export * from './launch.js';
