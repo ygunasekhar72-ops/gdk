@@ -31,6 +31,10 @@ If the requester gave prose instead, you write the spec first and confirm it:
 Run `gdk plan --spec <file>` (CLI) or `gdk_plan_game` (MCP). It yields the phases
 and the specialist roster with each agent's mission, skills to load, and the gate
 rules it owns. Never improvise a roster; the planner's output is the contract.
+To spawn a phase's agents, use `gdk launch <spec> --phase <n|name> [--dir <dir>]` —
+it prints ready-to-execute mission blocks (owned rules, exit gates, conduct
+binding, compact verify loop). If gates fail, `gdk repair <projectDir>` turns the
+failures into per-owner repair missions — spawn those, not freeform prompts.
 
 ## 3. Execute phases in order, gating each one
 
